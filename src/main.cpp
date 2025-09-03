@@ -18,19 +18,8 @@
 
 int main(int argc, char* argv[])
 {
-#ifdef _WIN32
-    // Temporarily allocate a console for debugging
-    if (AllocConsole()) {
-        freopen_s((FILE**)stdout, "CONOUT$", "w", stdout);
-        freopen_s((FILE**)stderr, "CONOUT$", "w", stderr);
-        freopen_s((FILE**)stdin, "CONIN$", "r", stdin);
-        std::cout.clear();
-        std::cerr.clear();
-        std::cin.clear();
-    }
-#endif
-
-    std::cout << "Starting LUT Editor..." << std::endl;
+    // Note: Console output removed to prevent console window from appearing
+    // Use the logger for debugging instead
 
     try {
         // -----------------------------
@@ -38,19 +27,15 @@ int main(int argc, char* argv[])
         // -----------------------------
         Logger::getInstance().initialize("lut_editor.log");
         LOG_INFO("LUT Editor application starting");
-        std::cout << "Logger initialized successfully" << std::endl;
-
         // -----------------------------
         // SDL + OpenGL init
         // -----------------------------
-        std::cout << "Initializing SDL..." << std::endl;
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER) != 0)
         {
-            std::cerr << "SDL Init failed: " << SDL_GetError() << std::endl;
             LOG_ERROR(std::string("SDL Init failed: ") + SDL_GetError());
             return -1;
         }
-        std::cout << "SDL initialized successfully" << std::endl;
+        LOG_INFO("SDL initialized successfully");
 
         // Enable drag and drop events
         SDL_EventState(SDL_DROPFILE, SDL_ENABLE);
@@ -62,11 +47,11 @@ int main(int argc, char* argv[])
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
 
         // Load window state from config
-        std::cout << "Loading window configuration..." << std::endl;
+        LOG_INFO("Loading window configuration");
         WindowState windowState = WindowConfig::loadWindowState();
         
         // Create window
-        std::cout << "Creating window..." << std::endl;
+        LOG_INFO("Creating window");
         SDL_Window* window = SDL_CreateWindow(
             "Paydex LUT Editor",
             windowState.x,
@@ -78,7 +63,6 @@ int main(int argc, char* argv[])
 
         if (window == nullptr)
         {
-            std::cerr << "Window creation failed: " << SDL_GetError() << std::endl;
             LOG_ERROR(std::string("Window creation failed: ") + SDL_GetError());
             SDL_Quit();
             return -1;
@@ -86,13 +70,12 @@ int main(int argc, char* argv[])
         
         // Apply window state (including maximized state if needed)
         WindowConfig::applyWindowState(window, windowState);
-        std::cout << "Window created successfully" << std::endl;
+        LOG_INFO("Window created successfully");
 
-        std::cout << "Creating OpenGL context..." << std::endl;
+        LOG_INFO("Creating OpenGL context");
         SDL_GLContext gl_context = SDL_GL_CreateContext(window);
         if (gl_context == nullptr)
         {
-            std::cerr << "OpenGL context creation failed: " << SDL_GetError() << std::endl;
             LOG_ERROR(std::string("OpenGL context creation failed: ") + SDL_GetError());
             SDL_DestroyWindow(window);
             SDL_Quit();
@@ -100,12 +83,12 @@ int main(int argc, char* argv[])
         }
         SDL_GL_MakeCurrent(window, gl_context);
         SDL_GL_SetSwapInterval(1); // Enable vsync
-        std::cout << "OpenGL context created successfully" << std::endl;
+        LOG_INFO("OpenGL context created successfully");
 
         // -----------------------------
         // ImGui init
         // -----------------------------
-        std::cout << "Initializing ImGui..." << std::endl;
+        LOG_INFO("Initializing ImGui");
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
         ImGuiIO& io = ImGui::GetIO(); (void)io;
@@ -119,23 +102,23 @@ int main(int argc, char* argv[])
         // Setup Platform/Renderer bindings
         ImGui_ImplSDL2_InitForOpenGL(window, gl_context);
         ImGui_ImplOpenGL3_Init("#version 150");
-        std::cout << "ImGui initialized successfully" << std::endl;
+        LOG_INFO("ImGui initialized successfully");
 
         // -----------------------------
         // LUT Editor setup
         // -----------------------------
-        std::cout << "Initializing LUT Editor..." << std::endl;
+        LOG_INFO("Initializing LUT Editor");
         LutEditor editor;
         if (argc > 1)
         {
             editor.loadEXR(argv[1]);  // load EXR if given as argument
         }
-        std::cout << "LUT Editor initialized successfully" << std::endl;
+        LOG_INFO("LUT Editor initialized successfully");
 
         // -----------------------------
         // Main loop
         // -----------------------------
-        std::cout << "Starting main loop..." << std::endl;
+        LOG_INFO("Starting main loop");
         bool running = true;
         WindowState lastNormalState = windowState; // Track last normal (non-maximized) state
         
@@ -227,7 +210,7 @@ int main(int argc, char* argv[])
         // -----------------------------
         // Save window state before cleanup
         // -----------------------------
-        std::cout << "Saving window configuration..." << std::endl;
+        LOG_INFO("Saving window configuration");
         WindowState finalState = WindowConfig::getCurrentWindowState(window);
         
         // If window is maximized, save the last normal state with maximized flag
@@ -244,7 +227,7 @@ int main(int argc, char* argv[])
         // -----------------------------
         // Cleanup
         // -----------------------------
-        std::cout << "Cleaning up..." << std::endl;
+        LOG_INFO("Cleaning up");
         ImGui_ImplOpenGL3_Shutdown();
         ImGui_ImplSDL2_Shutdown();
         ImGui::DestroyContext();
@@ -253,40 +236,18 @@ int main(int argc, char* argv[])
         SDL_DestroyWindow(window);
         SDL_Quit();
 
-        std::cout << "Application finished successfully" << std::endl;
         LOG_INFO("LUT Editor application finished successfully");
-
-#ifdef _WIN32
-        // Keep console open for debugging
-        std::cout << "Press Enter to close..." << std::endl;
-        std::cin.get();
-        FreeConsole();
-#endif
 
         return 0;
     }
     catch (const std::exception& e)
     {
-        std::cerr << "Exception caught: " << e.what() << std::endl;
         LOG_ERROR(std::string("Exception caught: ") + e.what());
-        
-#ifdef _WIN32
-        std::cout << "Press Enter to close..." << std::endl;
-        std::cin.get();
-        FreeConsole();
-#endif
         return -1;
     }
     catch (...)
     {
-        std::cerr << "Unknown exception caught" << std::endl;
         LOG_ERROR("Unknown exception caught");
-        
-#ifdef _WIN32
-        std::cout << "Press Enter to close..." << std::endl;
-        std::cin.get();
-        FreeConsole();
-#endif
         return -1;
     }
 }
