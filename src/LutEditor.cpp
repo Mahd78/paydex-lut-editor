@@ -1,0 +1,2267 @@
+#include "LutEditor.h"
+#include "ExrLoader.h"
+#include "ExrWriter.h"
+#include "DdsWriter.h"
+#include "DdsReader.h"
+#include "FileDialog.h"
+#include "Logger.h"
+
+#include <nlohmann/json.hpp>
+#include "../external/imgui/imgui.h"
+
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <limits>
+#include <algorithm>
+
+#ifdef _WIN32
+#include <windows.h>
+#undef min
+#undef max
+#endif
+
+
+// ------------------------------------------------------------
+// Constructor
+// ------------------------------------------------------------
+LutEditor::LutEditor()
+{
+    // Initialize with default dimensions
+    dimensions.rows = 8;
+    dimensions.cols = 23;
+    // Don't load mappings yet - wait for EXR to be loaded to determine format
+    groupByRows = true;  // Default to row grouping
+    
+    // Initialize export filename
+    exportFilename.fill('\0');
+    strcpy(exportFilename.data(), "output.dds");
+    
+    // Initialize undo/redo system
+    clearUndoHistory();
+}
+
+// ------------------------------------------------------------
+// Load EXR into LUT
+// ------------------------------------------------------------
+bool LutEditor::loadEXR(const std::string& path)
+{
+    if (!ExrLoader::load(path, lut, dimensions))
+    {
+        LOG_ERROR("Failed to load EXR: " + path);
+        return false;
+    }
+
+    exrLoaded = true;
+    currentExrPath = path;
+    
+    // Load mappings based on current mapping type
+    loadMappingForType(currentMappingType);
+    
+    // Update export filename based on loaded file
+    updateExportFilename();
+    
+    return true;
+}
+
+// ------------------------------------------------------------
+// Load DDS into LUT
+// ------------------------------------------------------------
+bool LutEditor::loadDDS(const std::string& path)
+{
+    if (!DdsReader::load(path, lut, dimensions))
+    {
+        LOG_ERROR("Failed to load DDS: " + path);
+        return false;
+    }
+
+    exrLoaded = true; // Set to true since we have loaded data
+    currentExrPath = path; // Store the path for reference
+    
+    // Load mappings based on current mapping type
+    loadMappingForType(currentMappingType);
+    
+    // Update export filename based on loaded file
+    updateExportFilename();
+    
+    return true;
+}
+
+// ------------------------------------------------------------
+// Save LUT as DDS
+// ------------------------------------------------------------
+bool LutEditor::saveDDS(const std::string& path)
+{
+    if (!exrLoaded)
+        return false;
+
+    if (!DdsWriter::save(path, lut, dimensions))
+    {
+        LOG_ERROR("Failed to save DDS: " + path);
+        return false;
+    }
+
+    return true;
+}
+
+// ------------------------------------------------------------
+// Save LUT as EXR
+// ------------------------------------------------------------
+bool LutEditor::saveEXR(const std::string& path)
+{
+    if (!exrLoaded)
+        return false;
+
+    if (!ExrWriter::save(path, lut, dimensions))
+    {
+        LOG_ERROR("Failed to save EXR: " + path);
+        return false;
+    }
+
+    return true;
+}
+
+// ------------------------------------------------------------
+// Quick save (CTRL+S) - saves with same name/extension as originally opened file
+// ------------------------------------------------------------
+bool LutEditor::quickSave()
+{
+    if (!exrLoaded || currentExrPath.empty())
+    {
+        LOG_WARNING("No file loaded or no original file path available for quick save");
+        return false;
+    }
+
+    // Get file extension to determine save format
+    size_t lastDot = currentExrPath.find_last_of('.');
+    if (lastDot == std::string::npos)
+    {
+        LOG_ERROR("Original file has no extension, cannot determine save format");
+        return false;
+    }
+    
+    std::string extension = currentExrPath.substr(lastDot + 1);
+    
+    // Convert to lowercase for comparison
+    std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
+    
+    bool success = false;
+    if (extension == "exr")
+    {
+        LOG_INFO("Quick saving as EXR: " + currentExrPath);
+        success = saveEXR(currentExrPath);
+    }
+    else if (extension == "dds")
+    {
+        LOG_INFO("Quick saving as DDS: " + currentExrPath);
+        success = saveDDS(currentExrPath);
+    }
+    else
+    {
+        LOG_ERROR("Unsupported file extension for quick save: " + extension);
+        return false;
+    }
+    
+    if (success)
+    {
+        LOG_INFO("Quick save successful: " + currentExrPath);
+    }
+    else
+    {
+        LOG_ERROR("Quick save failed: " + currentExrPath);
+    }
+    
+    return success;
+}
+
+// ------------------------------------------------------------
+// Handle dropped file (drag and drop support)
+// ------------------------------------------------------------
+bool LutEditor::handleDroppedFile(const std::string& filePath)
+{
+    // Get file extension
+    size_t lastDot = filePath.find_last_of('.');
+    if (lastDot == std::string::npos)
+    {
+        LOG_WARNING("Dropped file has no extension: " + filePath);
+        return false;
+    }
+    
+    std::string extension = filePath.substr(lastDot + 1);
+    
+    // Convert to lowercase for comparison
+    std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
+    
+    if (extension == "exr")
+    {
+        LOG_INFO("Loading dropped EXR file: " + filePath);
+        return loadEXR(filePath);
+    }
+    else if (extension == "dds")
+    {
+        LOG_INFO("Loading dropped DDS file: " + filePath);
+        return loadDDS(filePath);
+    }
+    else
+    {
+        LOG_WARNING("Unsupported file type dropped: " + extension + " (file: " + filePath + ")");
+        return false;
+    }
+}
+
+// ------------------------------------------------------------
+// Load mappings from JSON
+// ------------------------------------------------------------
+void LutEditor::loadMappings(const std::string& jsonPath)
+{
+    std::ifstream file(jsonPath);
+    if (!file.is_open())
+    {
+        LOG_WARNING("Could not open mappings file: " + jsonPath);
+        mappingsLoaded = false;
+        return;
+    }
+
+    try
+    {
+        nlohmann::json j;
+        file >> j;
+
+        columnMappings.clear();
+
+        if (j.contains("columns"))
+        {
+            auto& columns = j["columns"];
+            for (auto& [colKey, colData] : columns.items())
+            {
+                int colNum = std::stoi(colKey);
+                ColumnMapping colMapping;
+                
+                colMapping.name = colData.value("name", "Unknown");
+                colMapping.description = colData.value("description", "");
+
+                if (colData.contains("channels"))
+                {
+                    auto& channels = colData["channels"];
+                    for (auto& [channelKey, channelData] : channels.items())
+                    {
+                        ChannelMapping chMapping;
+                        chMapping.type = channelData.value("type", "slider");
+                        chMapping.min = channelData.value("min", 0.0f);
+                        chMapping.max = channelData.value("max", 1.0f);
+                        chMapping.description = channelData.value("description", "");
+
+                        if (channelData.contains("options"))
+                        {
+                            auto& options = channelData["options"];
+                            for (auto& [optKey, optValue] : options.items())
+                            {
+                                chMapping.options[optKey] = optValue.get<std::string>();
+                            }
+                        }
+
+                        colMapping.channels[channelKey] = chMapping;
+                    }
+                }
+
+                columnMappings[colNum] = colMapping;
+            }
+        }
+
+        mappingsLoaded = true;
+        LOG_INFO("Loaded mappings for " + std::to_string(columnMappings.size()) + " columns");
+    }
+    catch (std::exception& e)
+    {
+        LOG_ERROR("Failed to parse mappings: " + std::string(e.what()));
+        mappingsLoaded = false;
+    }
+}
+
+
+// ------------------------------------------------------------
+// Draw the entire editor
+// ------------------------------------------------------------
+void LutEditor::draw()
+{
+    // Check for CTRL+S keyboard shortcut (global check)
+    if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))
+    {
+        if (quickSave())
+        {
+            LOG_INFO("Quick save completed successfully via CTRL+S");
+            // Show save notification popup
+            ImGui::OpenPopup("SaveNotification");
+        }
+        else
+        {
+            LOG_WARNING("Quick save failed via CTRL+S");
+        }
+    }
+
+    // Show save notification popup
+    if (ImGui::BeginPopupModal("SaveNotification", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove))
+    {
+        // 1% chance to show "For Democracy!" instead of "Saved!"
+        static bool showDemocracyMessage = false;
+        static bool messageDecided = false;
+        
+        if (!messageDecided)
+        {
+            // Generate random number between 1-100
+            int randomChance = rand() % 100 + 1;
+            showDemocracyMessage = (randomChance == 1); // 1% chance
+            messageDecided = true;
+        }
+        
+        if (showDemocracyMessage)
+        {
+            ImGui::Text("For Democracy!");
+        }
+        else
+        {
+            ImGui::Text("Saved!");
+        }
+        
+        // Auto-close after a short delay
+        static float popupTimer = 0.0f;
+        popupTimer += ImGui::GetIO().DeltaTime;
+        
+        if (popupTimer >= 1.0f) // Show for 1 second
+        {
+            popupTimer = 0.0f;
+            messageDecided = false; // Reset for next save
+            ImGui::CloseCurrentPopup();
+        }
+        
+        ImGui::EndPopup();
+    }
+
+    ImGui::Begin("Value Editor");
+
+    // Show minimal controls in main window
+    showControls();
+    
+    if (exrLoaded)
+    {
+        showGrid();
+    }
+    else
+    {
+        ImGui::Separator();
+        ImGui::Text("No file loaded. Use the Options window to load an EXR or DDS file.");
+        ImGui::Text("Go to Windows -> Options to access file loading and other settings.");
+    }
+
+    ImGui::End();
+    
+    // Show options window
+    if (showOptionsWindowFlag)
+    {
+        showOptionsWindow();
+    }
+    
+    // Show pixel grid window if data is loaded
+    if (exrLoaded && showPixelGridWindow)
+    {
+        showPixelGrid();
+    }
+}
+
+// ------------------------------------------------------------
+// Update export filename based on current file
+// ------------------------------------------------------------
+void LutEditor::updateExportFilename()
+{
+    if (!currentExrPath.empty())
+    {
+        // Extract just the filename (including extension) from the full path
+        size_t lastSlash = currentExrPath.find_last_of("/\\");
+        std::string filename;
+        
+        if (lastSlash != std::string::npos)
+        {
+            filename = currentExrPath.substr(lastSlash + 1);
+        }
+        else
+        {
+            filename = currentExrPath;
+        }
+        
+        exportFilename.fill('\0');
+        strncpy(exportFilename.data(), filename.c_str(), exportFilename.size() - 1);
+    }
+}
+
+// ------------------------------------------------------------
+// Show minimal control panel in main window
+// ------------------------------------------------------------
+void LutEditor::showControls()
+{
+    // Basic file info
+    if (exrLoaded)
+    {
+        ImGui::Text("Current File: %s", currentExrPath.c_str());
+        ImGui::Text("Dimensions: %d x %d", dimensions.rows, dimensions.cols);
+        if (mappingsLoaded)
+        {
+            ImGui::Text("Mappings: Loaded (%zu columns)", columnMappings.size());
+        }
+        else
+        {
+            ImGui::TextColored(ImVec4(1,0,0,1), "Mappings: Not loaded");
+        }
+        
+        // Show quick save shortcut info
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Press Ctrl+S to quick save");
+    }
+    else
+    {
+        ImGui::Text("No file loaded");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Open the Options window to load files");
+    }
+    
+    ImGui::Separator();
+}
+
+// ------------------------------------------------------------
+// Show options window
+// ------------------------------------------------------------
+void LutEditor::showOptionsWindow()
+{
+    ImGui::Begin("Options", &showOptionsWindowFlag);
+    
+    // File loading section
+    ImGui::Text("File Operations:");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Tip: You can also drag and drop EXR or DDS files onto the main window!");
+    
+    if (ImGui::Button("Load EXR"))
+    {
+        // Use Windows file dialog for EXR files
+        std::vector<FileDialog::Filter> filters = {
+            {"EXR Files", "*.exr"},
+            {"OpenEXR Files", "*.exr"}
+        };
+        
+        std::string filePath = FileDialog::openFile("Open EXR File", filters);
+        if (!filePath.empty())
+        {
+            loadEXR(filePath);
+        }
+    }
+    
+    ImGui::SameLine();
+    if (ImGui::Button("Load DDS"))
+    {
+        // Use Windows file dialog for DDS files
+        std::vector<FileDialog::Filter> filters = {
+            {"DDS Files", "*.dds"},
+            {"DirectDraw Surface", "*.dds"}
+        };
+        
+        std::string filePath = FileDialog::openFile("Open DDS File", filters);
+        if (!filePath.empty())
+        {
+            loadDDS(filePath);
+        }
+    }
+    
+    ImGui::Separator();
+    
+    // Mapping type selection - only show when file is loaded
+    if (exrLoaded)
+    {
+        ImGui::Text("LUT Settings:");
+        
+        ImGui::Text("Mapping Type:");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Select the type of LUT mapping to use");
+        const char* mappingTypeNames[] = {"Material", "Cape", "Pattern", "Unknown"};
+        int currentMappingIndex = static_cast<int>(currentMappingType);
+        
+        if (ImGui::Combo("##MappingType", &currentMappingIndex, mappingTypeNames, 4))
+        {
+            MappingType newType = static_cast<MappingType>(currentMappingIndex);
+            if (newType != currentMappingType)
+            {
+                currentMappingType = newType;
+                loadMappingForType(currentMappingType);
+                LOG_INFO("Changed mapping type to: " + std::string(mappingTypeNames[currentMappingIndex]));
+            }
+        }
+        
+        
+
+        
+        ImGui::Separator();
+        
+        // Undo/Redo section - only show when file is loaded
+        showUndoRedoControls();
+        
+        // Export section
+        ImGui::Text("Export:");
+        ImGui::Text("Filename: %s", exportFilename.data());
+        
+
+        if (ImGui::Button("Save as EXR"))
+        {
+            // Use Windows file dialog for saving EXR
+            std::vector<FileDialog::Filter> filters = {
+                {"EXR Files", "*.exr"},
+                {"OpenEXR Files", "*.exr"}
+            };
+            
+            std::string defaultName = std::string(exportFilename.data());
+            if (defaultName.empty())
+            {
+                defaultName = "output.exr";
+            }
+            else
+            {
+                // Change extension to .exr if it's not already
+                size_t lastDot = defaultName.find_last_of('.');
+                if (lastDot != std::string::npos)
+                {
+                    defaultName = defaultName.substr(0, lastDot) + ".exr";
+                }
+                else
+                {
+                    defaultName += ".exr";
+                }
+            }
+            
+            std::string filePath = FileDialog::saveFile("Save EXR File", filters, "", defaultName);
+            if (!filePath.empty())
+            {
+                saveEXR(filePath);
+                
+                // Update the filename field with the saved path
+                size_t lastSlash = filePath.find_last_of("/\\");
+                std::string filename = (lastSlash != std::string::npos) ? filePath.substr(lastSlash + 1) : filePath;
+                exportFilename.fill('\0');
+                strncpy(exportFilename.data(), filename.c_str(), exportFilename.size() - 1);
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Save as DDS"))
+        {
+            // Use Windows file dialog for saving DDS
+            std::vector<FileDialog::Filter> filters = {
+                {"DDS Files", "*.dds"},
+                {"DirectDraw Surface", "*.dds"}
+            };
+            
+            std::string defaultName = std::string(exportFilename.data());
+            if (defaultName.empty())
+            {
+                defaultName = "output.dds";
+            }
+            
+            std::string filePath = FileDialog::saveFile("Save DDS File", filters, "", defaultName);
+            if (!filePath.empty())
+            {
+                saveDDS(filePath);
+                
+                // Update the filename field with the saved path
+                size_t lastSlash = filePath.find_last_of("/\\");
+                std::string filename = (lastSlash != std::string::npos) ? filePath.substr(lastSlash + 1) : filePath;
+                exportFilename.fill('\0');
+                strncpy(exportFilename.data(), filename.c_str(), exportFilename.size() - 1);
+            }
+        }
+        
+        
+        ImGui::Separator();
+    }
+    
+    // Window visibility controls
+    ImGui::Text("Window Visibility:");
+    
+    if (exrLoaded)
+    {
+        ImGui::Checkbox("Show Pixel Grid", &showPixelGridWindow);
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Visual representation of the LUT");
+    }
+    
+    ImGui::End();
+}
+
+// ------------------------------------------------------------
+// UI wrapper methods that record undo actions
+// ------------------------------------------------------------
+
+// Draw channel control with undo recording
+bool LutEditor::drawChannelControlWithUndo(const std::string& label, float& value, const ChannelMapping& mapping, int row, int col, int channel)
+{
+    bool changed = false;
+    
+    if (mapping.type == "disabled")
+    {
+        ImGui::Text("%s: Disabled (%s)", label.c_str(), mapping.description.c_str());
+        return false;
+    }
+    else if (mapping.type == "dropdown")
+    {
+        // Find current selection
+        std::string currentKey = "";
+        float closestDiff = std::numeric_limits<float>::max();
+        
+        for (const auto& [key, desc] : mapping.options)
+        {
+            float keyValue = std::stof(key);
+            float diff = std::abs(value - keyValue);
+            if (diff < closestDiff)
+            {
+                closestDiff = diff;
+                currentKey = key;
+            }
+        }
+        
+        std::string preview = mapping.options.count(currentKey) ? mapping.options.at(currentKey) : "Unknown";
+        
+        if (ImGui::BeginCombo(label.c_str(), preview.c_str()))
+        {
+            for (const auto& [key, desc] : mapping.options)
+            {
+                bool isSelected = (currentKey == key);
+                if (ImGui::Selectable(desc.c_str(), isSelected))
+                {
+                    float oldValue = value;
+                    float newValue = std::stof(key);
+                    if (newValue != oldValue)
+                    {
+                        setPixelChannel(row, col, channel, newValue, "Change " + label);
+                        changed = true;
+                    }
+                }
+                if (isSelected)
+                    ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        
+        if (!mapping.description.empty())
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("(?)");
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", mapping.description.c_str());
+        }
+    }
+    else // slider
+    {
+        std::string sliderLabel = label + "##" + label;
+        
+        // Create a unique key for this specific slider
+        std::string sliderKey = std::to_string(row) + "_" + std::to_string(col) + "_" + std::to_string(channel);
+        
+        // Use static maps to track per-slider state
+        static std::map<std::string, float> originalValues;
+        static std::map<std::string, bool> editingStates;
+        static std::map<std::string, bool> wasActiveLastFrame;
+        
+        // Store the original value BEFORE drawing the slider if we're not already editing
+        bool wasActiveBefore = wasActiveLastFrame[sliderKey];
+        if (!editingStates[sliderKey])
+        {
+            originalValues[sliderKey] = value;
+        }
+        
+        // Draw slider with text input capability
+        bool sliderChanged = ImGui::SliderFloat(sliderLabel.c_str(), &value, mapping.min, mapping.max, "%.3f", ImGuiSliderFlags_None);
+        bool sliderActive = ImGui::IsItemActive();
+        
+        // Check if we're starting to edit this slider (transition from inactive to active)
+        if (sliderActive && !wasActiveBefore && !editingStates[sliderKey])
+        {
+            // We already stored the original value above, just mark as editing
+            editingStates[sliderKey] = true;
+            LOG_INFO("DEBUG: Started editing slider " + sliderKey + " - stored original value: " + std::to_string(originalValues[sliderKey]));
+        }
+        
+        // Update the tracking state for next frame
+        wasActiveLastFrame[sliderKey] = sliderActive;
+        
+        // Add text input field on the same line
+        ImGui::SameLine();
+        
+        // Create text input for manual value entry
+        std::string inputLabel = "##input_" + sliderKey;
+        static std::map<std::string, char[32]> textBuffers;
+        
+        // Initialize text buffer if it doesn't exist or update it when slider changes (but not when slider is being actively dragged)
+        if (textBuffers.find(sliderKey) == textBuffers.end() || (!sliderActive && sliderChanged))
+        {
+            snprintf(textBuffers[sliderKey], sizeof(textBuffers[sliderKey]), "%.3f", value);
+        }
+        
+        ImGui::SetNextItemWidth(80);
+        if (ImGui::InputText(inputLabel.c_str(), textBuffers[sliderKey], sizeof(textBuffers[sliderKey]), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CharsDecimal))
+        {
+            // Parse the input text and update the value
+            float newValue = std::atof(textBuffers[sliderKey]);
+            
+            // Clamp to the mapping range
+            newValue = std::max(mapping.min, std::min(mapping.max, newValue));
+            
+            if (newValue != value)
+            {
+                // Record the change
+                LUTEntry oldEntry = lut[row][col];
+                LUTEntry newEntry = lut[row][col];
+                
+                // Set the old value for the specific channel
+                switch (channel)
+                {
+                    case 0: oldEntry.r = value; break;
+                    case 1: oldEntry.g = value; break;
+                    case 2: oldEntry.b = value; break;
+                    case 3: oldEntry.a = value; break;
+                }
+                
+                // Update the value
+                value = newValue;
+                
+                // Set the new value for the specific channel
+                switch (channel)
+                {
+                    case 0: newEntry.r = newValue; break;
+                    case 1: newEntry.g = newValue; break;
+                    case 2: newEntry.b = newValue; break;
+                    case 3: newEntry.a = newValue; break;
+                }
+                
+                // Record the change
+                recordPixelChange(row, col, oldEntry, newEntry, "Manual Input " + label);
+                changed = true;
+            }
+            
+            // Update text buffer to reflect the clamped value
+            snprintf(textBuffers[sliderKey], sizeof(textBuffers[sliderKey]), "%.3f", value);
+        }
+        
+        // Check if we finished editing this slider (transition from active to inactive)
+        if (!sliderActive && editingStates[sliderKey])
+        {
+            LOG_INFO("DEBUG: Slider " + sliderKey + " deactivated after edit - checking for changes");
+            LOG_INFO("DEBUG: Original value: " + std::to_string(originalValues[sliderKey]) + ", New value: " + std::to_string(value));
+            
+            // Check if the value actually changed
+            if (originalValues[sliderKey] != value)
+            {
+                LOG_INFO("DEBUG: Value changed - recording undo");
+                
+                // Create the old and new LUT entries manually using our captured original value
+                LUTEntry oldEntry = lut[row][col];
+                LUTEntry newEntry = lut[row][col];
+                
+                // Set the old value for the specific channel to our captured original
+                switch (channel)
+                {
+                    case 0: oldEntry.r = originalValues[sliderKey]; break;
+                    case 1: oldEntry.g = originalValues[sliderKey]; break;
+                    case 2: oldEntry.b = originalValues[sliderKey]; break;
+                    case 3: oldEntry.a = originalValues[sliderKey]; break;
+                }
+                
+                // Record the change directly
+                recordPixelChange(row, col, oldEntry, newEntry, "Change " + label);
+                changed = true;
+            }
+            else
+            {
+                LOG_INFO("DEBUG: No change detected");
+            }
+            
+            // Reset editing state for this slider
+            editingStates[sliderKey] = false;
+            originalValues.erase(sliderKey);
+        }
+        
+        if (!mapping.description.empty())
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("(?)");
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", mapping.description.c_str());
+        }
+    }
+    
+    return changed;
+}
+
+// Draw color picker control with undo recording
+bool LutEditor::drawColorPickerControlWithUndo(const std::string& label, LUTEntry& entry, const ColumnMapping& colMapping, int row, int col)
+{
+    ImGui::Text("%s", label.c_str());
+    if (!colMapping.description.empty())
+    {
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
+    }
+    
+    bool changed = false;
+    LUTEntry oldEntry = entry;
+    
+    // Create a color picker for RGB channels
+    float color[4] = {entry.r, entry.g, entry.b, entry.a};
+    
+    // Determine which channels are actually used for color
+    bool hasR = colMapping.channels.count("R") && colMapping.channels.at("R").type != "disabled";
+    bool hasG = colMapping.channels.count("G") && colMapping.channels.at("G").type != "disabled";
+    bool hasB = colMapping.channels.count("B") && colMapping.channels.at("B").type != "disabled";
+    bool hasA = colMapping.channels.count("A") && colMapping.channels.at("A").type != "disabled";
+    
+    // Only show color picker if we have RGB channels that are sliders
+    if (hasR && hasG && hasB && 
+        colMapping.channels.at("R").type == "slider" &&
+        colMapping.channels.at("G").type == "slider" &&
+        colMapping.channels.at("B").type == "slider")
+    {
+        ImGui::Text("Color Picker:");
+        
+        // Determine the range for the color picker (most color columns use 0-1)
+        float minVal = colMapping.channels.at("R").min;
+        float maxVal = colMapping.channels.at("R").max;
+        
+        // Normalize color values to 0-1 range for the color picker
+        float normalizedColor[4] = {
+            (color[0] - minVal) / (maxVal - minVal),
+            (color[1] - minVal) / (maxVal - minVal),
+            (color[2] - minVal) / (maxVal - minVal),
+            hasA ? (color[3] - colMapping.channels.at("A").min) / (colMapping.channels.at("A").max - colMapping.channels.at("A").min) : 1.0f
+        };
+        
+        // Clamp to 0-1 range
+        for (int i = 0; i < 4; i++)
+        {
+            normalizedColor[i] = std::max(0.0f, std::min(1.0f, normalizedColor[i]));
+        }
+        
+        ImGuiColorEditFlags flags = ImGuiColorEditFlags_None;
+        // Don't show alpha picker if alpha channel is disabled or not present
+        if (!hasA || colMapping.channels.at("A").type == "disabled")
+        {
+            flags |= ImGuiColorEditFlags_NoAlpha;
+        }
+        
+        std::string colorPickerLabel = "##colorpicker_" + label;
+        std::string colorPickerKey = std::to_string(row) + "_" + std::to_string(col) + "_colorpicker";
+        
+        // Use static maps to track per-color-picker state
+        static std::map<std::string, LUTEntry> originalColorValues;
+        static std::map<std::string, bool> colorPickerActiveStates;
+        static std::map<std::string, bool> wasColorPickerActiveLastFrame;
+        
+        // Store the original value BEFORE drawing the color picker if we're not already editing
+        bool wasActiveBefore = wasColorPickerActiveLastFrame[colorPickerKey];
+        if (!colorPickerActiveStates[colorPickerKey])
+        {
+            originalColorValues[colorPickerKey] = entry;
+        }
+        
+        bool colorPickerChanged = ImGui::ColorEdit4(colorPickerLabel.c_str(), normalizedColor, flags);
+        bool colorPickerActive = ImGui::IsItemActive();
+        
+        // Check if we're starting to edit this color picker (transition from inactive to active)
+        if (colorPickerActive && !wasActiveBefore && !colorPickerActiveStates[colorPickerKey])
+        {
+            // We already stored the original value above, just mark as editing
+            colorPickerActiveStates[colorPickerKey] = true;
+            LOG_INFO("DEBUG: Started editing color picker " + colorPickerKey + " - stored original value");
+        }
+        
+        // Update the tracking state for next frame
+        wasColorPickerActiveLastFrame[colorPickerKey] = colorPickerActive;
+        
+        if (colorPickerChanged)
+        {
+            // Convert back to the original range
+            LUTEntry newEntry = entry;
+            newEntry.r = normalizedColor[0] * (maxVal - minVal) + minVal;
+            newEntry.g = normalizedColor[1] * (maxVal - minVal) + minVal;
+            newEntry.b = normalizedColor[2] * (maxVal - minVal) + minVal;
+            
+            if (hasA && colMapping.channels.at("A").type != "disabled")
+            {
+                float aMin = colMapping.channels.at("A").min;
+                float aMax = colMapping.channels.at("A").max;
+                newEntry.a = normalizedColor[3] * (aMax - aMin) + aMin;
+            }
+            
+            // Apply the change directly without recording undo yet
+            lut[row][col] = newEntry;
+            entry = newEntry;
+            changed = true;
+        }
+        
+        // Check if we finished editing this color picker (transition from active to inactive)
+        if (!colorPickerActive && colorPickerActiveStates[colorPickerKey])
+        {
+            LOG_INFO("DEBUG: Color picker " + colorPickerKey + " deactivated after edit - checking for changes");
+            
+            // Check if the value actually changed
+            LUTEntry originalValue = originalColorValues[colorPickerKey];
+            LUTEntry currentValue = entry;
+            
+            if (originalValue.r != currentValue.r || originalValue.g != currentValue.g || 
+                originalValue.b != currentValue.b || originalValue.a != currentValue.a)
+            {
+                LOG_INFO("DEBUG: Color value changed - recording undo");
+                
+                // Record the change
+                recordPixelChange(row, col, originalValue, currentValue, "Color Picker Change");
+            }
+            else
+            {
+                LOG_INFO("DEBUG: No color change detected");
+            }
+            
+            // Reset editing state for this color picker
+            colorPickerActiveStates[colorPickerKey] = false;
+            originalColorValues.erase(colorPickerKey);
+        }
+        
+        ImGui::Text("Individual Channel Controls:");
+    }
+    
+    // Always show individual channel controls as well
+    float* values[4] = {&entry.r, &entry.g, &entry.b, &entry.a};
+    const char* channels[4] = {"R", "G", "B", "A"};
+    
+    for (int c = 0; c < 4; c++)
+    {
+        if (colMapping.channels.count(channels[c]))
+        {
+            const auto& chMapping = colMapping.channels.at(channels[c]);
+            if (drawChannelControlWithUndo(channels[c], *values[c], chMapping, row, col, c))
+            {
+                changed = true;
+            }
+        }
+        else
+        {
+            float oldValue = *values[c];
+            if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
+            {
+                if (*values[c] != oldValue)
+                {
+                    setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
+                    changed = true;
+                }
+            }
+        }
+    }
+    
+    return changed;
+}
+
+
+// ------------------------------------------------------------
+// Check if a column represents a color that should use color picker
+// ------------------------------------------------------------
+bool LutEditor::isColorColumn(int columnNum) const
+{
+    if (!mappingsLoaded || !columnMappings.count(columnNum))
+    {
+        return false;
+    }
+    
+    const auto& colMapping = columnMappings.at(columnNum);
+    
+    // Check if this column has RGB channels that are all sliders with 0-1 range
+    bool hasR = colMapping.channels.count("R") && colMapping.channels.at("R").type == "slider";
+    bool hasG = colMapping.channels.count("G") && colMapping.channels.at("G").type == "slider";
+    bool hasB = colMapping.channels.count("B") && colMapping.channels.at("B").type == "slider";
+    
+    if (!hasR || !hasG || !hasB)
+    {
+        return false;
+    }
+    
+    // Check if RGB channels all have 0-1 range
+    const auto& rMapping = colMapping.channels.at("R");
+    const auto& gMapping = colMapping.channels.at("G");
+    const auto& bMapping = colMapping.channels.at("B");
+    
+    bool rgbIs0to1 = (rMapping.min == 0.0f && rMapping.max == 1.0f &&
+                      gMapping.min == 0.0f && gMapping.max == 1.0f &&
+                      bMapping.min == 0.0f && bMapping.max == 1.0f);
+    
+    return rgbIs0to1;
+}
+
+// ------------------------------------------------------------
+// Check if a row represents a color that should use color picker
+// ------------------------------------------------------------
+bool LutEditor::isColorRow(int rowNum) const
+{
+    // For row-based grouping, we can define which rows contain color data
+    // This is more flexible and can be customized based on your needs
+    // For now, let's assume all rows can contain color data
+    return true;
+}
+
+
+
+// ------------------------------------------------------------
+// Show the dynamic LUT grid
+// ------------------------------------------------------------
+void LutEditor::showGrid()
+{
+    // Add toggle for grouping mode
+    ImGui::Checkbox("Group by Rows", &groupByRows);
+    
+    ImGui::Separator();
+    ImGui::BeginChild("Grid", ImVec2(0,0), true, ImGuiWindowFlags_HorizontalScrollbar);
+
+    if (groupByRows)
+    {
+        // Display by rows - each row shows all columns for that row
+        for (int row = 0; row < dimensions.rows; row++)
+        {
+            int rowNum = row + 1; // 1-based indexing for display
+            
+            // Row header
+            ImGui::Text("Row %d", rowNum);
+            ImGui::Separator();
+            
+            // Show all columns for this row
+            for (int col = 0; col < dimensions.cols; col++)
+            {
+                int columnNum = col + 1; // 1-based indexing for display
+                LUTEntry& entry = lut[row][col];
+                ImGui::PushID(row * dimensions.cols + col);
+                
+                std::string columnLabel = "Column " + std::to_string(columnNum);
+                
+                // Add column name if we have mappings
+                if (mappingsLoaded && columnMappings.count(columnNum))
+                {
+                    const auto& colMapping = columnMappings.at(columnNum);
+                    columnLabel += ": " + colMapping.name;
+                }
+                
+                // Check if this is a color column and use color picker if appropriate
+                if (mappingsLoaded && columnMappings.count(columnNum) && isColorColumn(columnNum))
+                {
+                    const auto& colMapping = columnMappings.at(columnNum);
+                    drawColorPickerControlWithUndo(columnLabel, entry, colMapping, row, col);
+                }
+                else
+                {
+                    ImGui::Text("%s:", columnLabel.c_str());
+                    
+                    // Show column description if available
+                    if (mappingsLoaded && columnMappings.count(columnNum))
+                    {
+                        const auto& colMapping = columnMappings.at(columnNum);
+                        if (!colMapping.description.empty())
+                        {
+                            ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
+                        }
+                    }
+                    
+                    // Draw individual channel controls
+                    float* values[4] = {&entry.r, &entry.g, &entry.b, &entry.a};
+                    const char* channels[4] = {"R", "G", "B", "A"};
+                    
+                    for (int c = 0; c < 4; c++)
+                    {
+                        if (mappingsLoaded && columnMappings.count(columnNum))
+                        {
+                            const auto& colMapping = columnMappings.at(columnNum);
+                            if (colMapping.channels.count(channels[c]))
+                            {
+                                const auto& chMapping = colMapping.channels.at(channels[c]);
+                                drawChannelControlWithUndo(channels[c], *values[c], chMapping, row, col, c);
+                            }
+                            else
+                            {
+                                float oldValue = *values[c];
+                                if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
+                                {
+                                    if (*values[c] != oldValue)
+                                    {
+                                        setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
+                                    }
+                                }
+                            }
+                        }
+                        else
+                        {
+                            float oldValue = *values[c];
+                            if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
+                            {
+                                if (*values[c] != oldValue)
+                                {
+                                    setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                ImGui::Separator();
+                ImGui::PopID();
+            }
+            
+            ImGui::Spacing();
+            ImGui::Spacing();
+        }
+    }
+    else
+    {
+        // Display by columns (original behavior)
+        for (int col = 0; col < dimensions.cols; col++)
+        {
+            int columnNum = col + 1; // 1-based indexing for display
+            
+            // Column header
+            if (mappingsLoaded && columnMappings.count(columnNum))
+            {
+                const auto& colMapping = columnMappings.at(columnNum);
+                ImGui::Text("Column %d: %s", columnNum, colMapping.name.c_str());
+                if (!colMapping.description.empty())
+                {
+                    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
+                }
+            }
+            else
+            {
+                ImGui::Text("Column %d", columnNum);
+            }
+            
+            ImGui::Separator();
+            
+            // Show all rows for this column
+            for (int row = 0; row < dimensions.rows; row++)
+            {
+                LUTEntry& entry = lut[row][col];
+                ImGui::PushID(row * dimensions.cols + col);
+                
+                std::string rowLabel = "Row " + std::to_string(row + 1);
+                
+                // Check if this is a color column and use color picker if appropriate
+                if (mappingsLoaded && columnMappings.count(columnNum) && isColorColumn(columnNum))
+                {
+                    const auto& colMapping = columnMappings.at(columnNum);
+                    drawColorPickerControlWithUndo(rowLabel, entry, colMapping, row, col);
+                }
+                else
+                {
+                    ImGui::Text("%s:", rowLabel.c_str());
+                    
+                    // Draw individual channel controls
+                    float* values[4] = {&entry.r, &entry.g, &entry.b, &entry.a};
+                    const char* channels[4] = {"R", "G", "B", "A"};
+                    
+                    for (int c = 0; c < 4; c++)
+                    {
+                        if (mappingsLoaded && columnMappings.count(columnNum))
+                        {
+                            const auto& colMapping = columnMappings.at(columnNum);
+                            if (colMapping.channels.count(channels[c]))
+                            {
+                                const auto& chMapping = colMapping.channels.at(channels[c]);
+                                drawChannelControlWithUndo(channels[c], *values[c], chMapping, row, col, c);
+                            }
+                            else
+                            {
+                                float oldValue = *values[c];
+                                if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
+                                {
+                                    if (*values[c] != oldValue)
+                                    {
+                                        setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
+                                    }
+                                }
+                            }
+                        }
+                        else
+                        {
+                            float oldValue = *values[c];
+                            if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
+                            {
+                                if (*values[c] != oldValue)
+                                {
+                                    setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                ImGui::Separator();
+                ImGui::PopID();
+            }
+            
+            ImGui::Spacing();
+            ImGui::Spacing();
+        }
+    }
+
+    ImGui::EndChild();
+}
+
+// ------------------------------------------------------------
+// Clamp RGBA values to 0-1 range for display
+// ------------------------------------------------------------
+ImVec4 LutEditor::clampToDisplayColor(const LUTEntry& entry)
+{
+    // Clamp values from -25 to 25 range to 0-1 for display
+    float r = std::max(0.0f, std::min(1.0f, entry.r));
+    float g = std::max(0.0f, std::min(1.0f, entry.g));
+    float b = std::max(0.0f, std::min(1.0f, entry.b));
+    float a = std::max(0.0f, std::min(1.0f, entry.a));
+    
+    return ImVec4(r, g, b, a);
+}
+
+// ------------------------------------------------------------
+// Show pixel grid window
+// ------------------------------------------------------------
+void LutEditor::showPixelGrid()
+{
+    // Create window with no move flag to prevent dragging conflicts
+    ImGuiWindowFlags windowFlags = ImGuiWindowFlags_None;
+    ImGui::Begin("Pixel Grid", &showPixelGridWindow, windowFlags);
+    
+    ImGui::Text("Visual representation of LUT (%d x %d). Values are clamped to 0-1 for display.", dimensions.rows, dimensions.cols);
+    ImGui::Separator();
+    
+    // Copy/Paste controls
+    
+    if (ImGui::Button("Copy") || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C)))
+    {
+        copySelection();
+    }
+    ImGui::SameLine();
+    
+    if (ImGui::Button("Clear Selection") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+    {
+        clearSelection();
+    }
+    ImGui::SameLine();
+    
+    // Selection info
+    if (selection.hasSelection)
+    {
+        auto selectedPixels = selection.getAllPixels();
+        ImGui::Text("Selection: %zu pixels", selectedPixels.size());
+    }
+    else
+    {
+        ImGui::Text("Selection: None");
+    }
+    
+    // Instructions
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Left click + drag: Select rectangle");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl + left click: Toggle individual pixels");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Right click: Paste at position");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl+C: Copy selection");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl+V: Paste at mouse position");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Esc: Clear selection");
+    
+    // Add toggle for showing/hiding alpha channel
+    static bool showAlpha = false;
+    ImGui::Checkbox("Show Alpha Channel", &showAlpha);
+    
+    ImGui::Separator();
+    
+    // Calculate cell size based on window size
+    ImVec2 windowSize = ImGui::GetContentRegionAvail();
+    float cellSize = std::min(
+        (windowSize.x - 20) / dimensions.cols,  // Leave some margin
+        (windowSize.y - 60) / dimensions.rows   // Leave space for controls
+    );
+    cellSize = std::max(cellSize, 10.0f);  // Minimum cell size
+    cellSize = std::min(cellSize, 70.0f);  // Maximum cell size
+    
+    ImGui::Text("Cell size: %.1f pixels", cellSize);
+    
+    // Calculate grid size
+    ImVec2 gridSize = ImVec2(dimensions.cols * cellSize, dimensions.rows * cellSize);
+    
+    // Create an invisible button that covers the entire grid area to capture mouse input
+    ImVec2 canvasPos = ImGui::GetCursorScreenPos();
+    ImGui::InvisibleButton("pixel_grid_canvas", gridSize);
+    
+    // Check if the invisible button is hovered to prevent window dragging
+    bool isGridHovered = ImGui::IsItemHovered();
+    
+    // Get draw list for rendering
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    
+    // Handle mouse input for selection - only when hovering over the grid
+    static bool isDragging = false;
+    static PixelPosition dragStart;
+    
+    // Handle Ctrl+V for paste at mouse position
+    if (isGridHovered && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V))
+    {
+        LOG_INFO("Ctrl+V detected - attempting to paste from system clipboard");
+        
+        ImVec2 mousePos = ImGui::GetMousePos();
+        
+        // Convert mouse position to grid coordinates
+        int mouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
+        int mouseCol = (int)((mousePos.x - canvasPos.x) / cellSize);
+        
+        LOG_INFO("Mouse position: (" + std::to_string(mouseRow) + ", " + std::to_string(mouseCol) + ")");
+        
+        // Clamp to grid bounds and paste
+        if (mouseRow >= 0 && mouseRow < dimensions.rows && 
+            mouseCol >= 0 && mouseCol < dimensions.cols)
+        {
+            LOG_INFO("Pasting at valid position");
+            pasteSelection(mouseRow, mouseCol);
+        }
+        else
+        {
+            LOG_WARNING("Mouse position out of bounds for paste");
+        }
+    }
+    
+    // Draw the pixel grid
+    for (int row = 0; row < dimensions.rows; row++)
+    {
+        for (int col = 0; col < dimensions.cols; col++)
+        {
+            const LUTEntry& entry = lut[row][col];
+            ImVec4 color = clampToDisplayColor(entry);
+            
+            // Calculate cell position
+            ImVec2 cellPos = ImVec2(
+                canvasPos.x + col * cellSize,
+                canvasPos.y + row * cellSize
+            );
+            
+            ImVec2 cellEnd = ImVec2(
+                cellPos.x + cellSize,
+                cellPos.y + cellSize
+            );
+            
+            // Draw the cell background (RGB)
+            ImU32 cellColor = ImGui::ColorConvertFloat4ToU32(ImVec4(color.x, color.y, color.z, 1.0f));
+            drawList->AddRectFilled(cellPos, cellEnd, cellColor);
+            
+            // If showing alpha, overlay a checkerboard pattern where alpha < 1
+            if (showAlpha && color.w < 1.0f)
+            {
+                // Draw checkerboard pattern for transparency
+                int checkerSize = std::max(2, (int)(cellSize / 8));
+                for (int y = 0; y < cellSize; y += checkerSize)
+                {
+                    for (int x = 0; x < cellSize; x += checkerSize)
+                    {
+                        bool isWhite = ((x / checkerSize) + (y / checkerSize)) % 2 == 0;
+                        ImU32 checkerColor = isWhite ? IM_COL32(255, 255, 255, 255) : IM_COL32(200, 200, 200, 255);
+                        
+                        ImVec2 checkerPos = ImVec2(cellPos.x + x, cellPos.y + y);
+                        ImVec2 checkerEnd = ImVec2(
+                            std::min(cellPos.x + x + checkerSize, cellEnd.x),
+                            std::min(cellPos.y + y + checkerSize, cellEnd.y)
+                        );
+                        
+                        drawList->AddRectFilled(checkerPos, checkerEnd, checkerColor);
+                    }
+                }
+                
+                // Overlay the color with alpha
+                ImU32 alphaColor = ImGui::ColorConvertFloat4ToU32(color);
+                drawList->AddRectFilled(cellPos, cellEnd, alphaColor);
+            }
+            
+            // Draw cell border
+            drawList->AddRect(cellPos, cellEnd, IM_COL32(128, 128, 128, 255));
+        }
+    }
+    
+    // Handle mouse interaction only when hovering over the grid
+    if (isGridHovered)
+    {
+        ImVec2 mousePos = ImGui::GetMousePos();
+        
+        // Convert mouse position to grid coordinates
+        int mouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
+        int mouseCol = (int)((mousePos.x - canvasPos.x) / cellSize);
+        
+        // Ensure we're within grid bounds
+        if (mouseRow >= 0 && mouseRow < dimensions.rows && 
+            mouseCol >= 0 && mouseCol < dimensions.cols)
+        {
+            const LUTEntry& entry = lut[mouseRow][mouseCol];
+            
+            // Show tooltip with exact values
+            ImGui::SetTooltip(
+                "Row %d, Col %d\n"
+                "R: %.3f\n"
+                "G: %.3f\n"
+                "B: %.3f\n"
+                "A: %.3f",
+                mouseRow + 1, mouseCol + 1,
+                entry.r, entry.g, entry.b, entry.a
+            );
+            
+            // Left mouse button - selection
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+            {
+                if (!ImGui::GetIO().KeyCtrl)
+                {
+                    // Start new rectangular selection
+                    selection.clear();
+                    selection.start = PixelPosition(mouseRow, mouseCol);
+                    selection.end = PixelPosition(mouseRow, mouseCol);
+                    selection.isRectangular = true;
+                    selection.hasSelection = true;
+                    isDragging = true;
+                    dragStart = PixelPosition(mouseRow, mouseCol);
+                }
+                else
+                {
+                    // Ctrl+click for individual pixel selection
+                    if (!selection.hasSelection)
+                    {
+                        selection.clear();
+                        selection.isRectangular = false;
+                        selection.hasSelection = true;
+                    }
+                    
+                    if (selection.isRectangular)
+                    {
+                        // Convert rectangular to individual pixel selection
+                        auto pixels = selection.getAllPixels();
+                        selection.pixels = pixels;
+                        selection.isRectangular = false;
+                    }
+                    
+                    // Toggle pixel in selection
+                    PixelPosition clickedPixel(mouseRow, mouseCol);
+                    auto it = std::find(selection.pixels.begin(), selection.pixels.end(), clickedPixel);
+                    if (it != selection.pixels.end())
+                    {
+                        selection.pixels.erase(it);
+                    }
+                    else
+                    {
+                        selection.pixels.push_back(clickedPixel);
+                    }
+                    
+                    if (selection.pixels.empty())
+                    {
+                        selection.hasSelection = false;
+                    }
+                }
+            }
+            
+            // Right mouse button - paste
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+            {
+                LOG_INFO("Right click detected - attempting to paste from system clipboard");
+                pasteSelection(mouseRow, mouseCol);
+            }
+        }
+        
+        // Handle drag selection
+        if (isDragging && ImGui::IsMouseDragging(ImGuiMouseButton_Left))
+        {
+            // Convert mouse position to grid coordinates
+            int dragMouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
+            int dragMouseCol = (int)((mousePos.x - canvasPos.x) / cellSize);
+            
+            // Clamp to grid bounds
+            dragMouseRow = std::max(0, std::min(dragMouseRow, dimensions.rows - 1));
+            dragMouseCol = std::max(0, std::min(dragMouseCol, dimensions.cols - 1));
+            
+            // Update selection end
+            selection.end = PixelPosition(dragMouseRow, dragMouseCol);
+        }
+    }
+    
+    // Stop dragging when mouse is released
+    if (isDragging && ImGui::IsMouseReleased(ImGuiMouseButton_Left))
+    {
+        isDragging = false;
+    }
+    
+    // Draw selection overlay
+    drawSelectionOverlay(drawList, canvasPos, cellSize);
+    
+    ImGui::End();
+}
+
+// ------------------------------------------------------------
+// Selection contains method
+// ------------------------------------------------------------
+bool LutEditor::Selection::contains(int row, int col) const
+{
+    if (!hasSelection) return false;
+    
+    if (isRectangular)
+    {
+        int minRow = std::min(start.row, end.row);
+        int maxRow = std::max(start.row, end.row);
+        int minCol = std::min(start.col, end.col);
+        int maxCol = std::max(start.col, end.col);
+        
+        return row >= minRow && row <= maxRow && col >= minCol && col <= maxCol;
+    }
+    else
+    {
+        for (const auto& pixel : pixels)
+        {
+            if (pixel.row == row && pixel.col == col)
+                return true;
+        }
+        return false;
+    }
+}
+
+// ------------------------------------------------------------
+// Get all pixels in selection
+// ------------------------------------------------------------
+std::vector<LutEditor::PixelPosition> LutEditor::Selection::getAllPixels() const
+{
+    std::vector<PixelPosition> result;
+    
+    if (!hasSelection) return result;
+    
+    if (isRectangular)
+    {
+        int minRow = std::min(start.row, end.row);
+        int maxRow = std::max(start.row, end.row);
+        int minCol = std::min(start.col, end.col);
+        int maxCol = std::max(start.col, end.col);
+        
+        for (int row = minRow; row <= maxRow; row++)
+        {
+            for (int col = minCol; col <= maxCol; col++)
+            {
+                result.emplace_back(row, col);
+            }
+        }
+    }
+    else
+    {
+        result = pixels;
+    }
+    
+    return result;
+}
+
+// ------------------------------------------------------------
+// Copy selection to clipboard
+// ------------------------------------------------------------
+void LutEditor::copySelection()
+{
+    if (!selection.hasSelection || !exrLoaded)
+    {
+        LOG_WARNING("No selection to copy or no data loaded");
+        return;
+    }
+    
+    auto selectedPixels = selection.getAllPixels();
+    if (selectedPixels.empty())
+    {
+        LOG_WARNING("Selection is empty");
+        return;
+    }
+    
+    LOG_INFO("Copying " + std::to_string(selectedPixels.size()) + " pixels to system clipboard");
+    
+    // Copy directly to system clipboard
+    bool success = copyToSystemClipboard();
+    if (success)
+    {
+        LOG_INFO("Successfully copied selection to system clipboard for cross-instance support");
+    }
+    else
+    {
+        LOG_ERROR("Failed to copy selection to system clipboard");
+    }
+}
+
+// ------------------------------------------------------------
+// Paste selection from clipboard
+// ------------------------------------------------------------
+void LutEditor::pasteSelection(int targetRow, int targetCol)
+{
+    if (!exrLoaded)
+    {
+        LOG_WARNING("No data loaded for pasting");
+        return;
+    }
+    
+    LOG_INFO("Attempting to paste from system clipboard at position (" + 
+             std::to_string(targetRow) + ", " + std::to_string(targetCol) + ")");
+    
+    // Paste directly from system clipboard with target position
+    if (!OpenClipboard(nullptr))
+    {
+        LOG_WARNING("Failed to open system clipboard");
+        return;
+    }
+    
+    HANDLE hData = GetClipboardData(CF_TEXT);
+    if (!hData)
+    {
+        CloseClipboard();
+        LOG_WARNING("No text data in system clipboard");
+        return;
+    }
+    
+    char* pData = static_cast<char*>(GlobalLock(hData));
+    if (!pData)
+    {
+        CloseClipboard();
+        LOG_WARNING("Failed to lock clipboard data");
+        return;
+    }
+    
+    std::string clipboardText(pData);
+    GlobalUnlock(hData);
+    CloseClipboard();
+    
+    // Check if this is our custom clipboard format
+    const std::string header = "PAYDEX_LUT_CLIPBOARD:";
+    if (clipboardText.substr(0, header.length()) != header)
+    {
+        LOG_WARNING("Clipboard does not contain LUT data");
+        return;
+    }
+    
+    // Extract JSON data
+    std::string jsonString = clipboardText.substr(header.length());
+    
+    try
+    {
+        nlohmann::json clipboardJson = nlohmann::json::parse(jsonString);
+        
+        int width = clipboardJson["width"];
+        int height = clipboardJson["height"];
+        int pastedCount = 0;
+        
+        // Collect all changes for undo recording
+        std::vector<std::pair<PixelPosition, std::pair<LUTEntry, LUTEntry>>> changes;
+        
+        for (const auto& pixelJson : clipboardJson["pixels"])
+        {
+            int relativeRow = pixelJson["relativeRow"];
+            int relativeCol = pixelJson["relativeCol"];
+            int destRow = targetRow + relativeRow;
+            int destCol = targetCol + relativeCol;
+            
+            // Check bounds
+            if (destRow >= 0 && destRow < dimensions.rows && 
+                destCol >= 0 && destCol < dimensions.cols)
+            {
+                // Record old value for undo
+                LUTEntry oldValue = lut[destRow][destCol];
+                
+                // Create new value
+                LUTEntry newValue;
+                newValue.r = pixelJson["r"];
+                newValue.g = pixelJson["g"];
+                newValue.b = pixelJson["b"];
+                newValue.a = pixelJson["a"];
+                
+                // Apply the change
+                lut[destRow][destCol] = newValue;
+                
+                // Record the change for undo
+                changes.emplace_back(
+                    PixelPosition(destRow, destCol),
+                    std::make_pair(oldValue, newValue)
+                );
+                
+                pastedCount++;
+            }
+        }
+        
+        // Record all changes as a single undo action
+        if (!changes.empty())
+        {
+            recordMultiPixelChange(changes, "Paste " + std::to_string(pastedCount) + " pixels");
+        }
+        
+        LOG_INFO("Pasted " + std::to_string(pastedCount) + " pixels from system clipboard (" + 
+                 std::to_string(width) + "x" + std::to_string(height) + ")");
+    }
+    catch (const std::exception& e)
+    {
+        LOG_WARNING("Failed to parse clipboard data: " + std::string(e.what()));
+    }
+}
+
+// ------------------------------------------------------------
+// Clear current selection
+// ------------------------------------------------------------
+void LutEditor::clearSelection()
+{
+    selection.clear();
+}
+
+
+// ------------------------------------------------------------
+// Draw selection overlay on pixel grid
+// ------------------------------------------------------------
+void LutEditor::drawSelectionOverlay(ImDrawList* drawList, ImVec2 canvasPos, float cellSize)
+{
+    if (!selection.hasSelection) return;
+    
+    std::vector<PixelPosition> selectedPixels = selection.getAllPixels();
+    
+    for (size_t i = 0; i < selectedPixels.size(); i++)
+    {
+        const PixelPosition& pixel = selectedPixels[i];
+        if (pixel.row >= 0 && pixel.row < dimensions.rows && 
+            pixel.col >= 0 && pixel.col < dimensions.cols)
+        {
+            ImVec2 cellPos = ImVec2(
+                canvasPos.x + pixel.col * cellSize,
+                canvasPos.y + pixel.row * cellSize
+            );
+            
+            ImVec2 cellEnd = ImVec2(
+                cellPos.x + cellSize,
+                cellPos.y + cellSize
+            );
+            
+            // Draw selection border (thick yellow border)
+            drawList->AddRect(cellPos, cellEnd, IM_COL32(255, 255, 0, 255), 0.0f, 0, 3.0f);
+            
+            // Draw selection overlay (semi-transparent yellow)
+            drawList->AddRectFilled(cellPos, cellEnd, IM_COL32(255, 255, 0, 50));
+        }
+    }
+}
+
+#ifdef _WIN32
+// ------------------------------------------------------------
+// Check if system clipboard has our data
+// ------------------------------------------------------------
+bool LutEditor::hasSystemClipboardData()
+{
+    if (!OpenClipboard(nullptr))
+    {
+        return false;
+    }
+    
+    HANDLE hData = GetClipboardData(CF_TEXT);
+    if (!hData)
+    {
+        CloseClipboard();
+        return false;
+    }
+    
+    char* pData = static_cast<char*>(GlobalLock(hData));
+    if (!pData)
+    {
+        CloseClipboard();
+        return false;
+    }
+    
+    std::string clipboardText(pData);
+    GlobalUnlock(hData);
+    CloseClipboard();
+    
+    // Check if this is our custom clipboard format
+    const std::string header = "PAYDEX_LUT_CLIPBOARD:";
+    return clipboardText.substr(0, header.length()) == header;
+}
+
+// ------------------------------------------------------------
+// Copy selection directly to system clipboard
+// ------------------------------------------------------------
+bool LutEditor::copyToSystemClipboard()
+{
+    if (!selection.hasSelection || !exrLoaded)
+    {
+        LOG_WARNING("No selection to copy or no data loaded");
+        return false;
+    }
+    
+    auto selectedPixels = selection.getAllPixels();
+    if (selectedPixels.empty())
+    {
+        LOG_WARNING("Selection is empty");
+        return false;
+    }
+    
+    // Find bounding box of selection
+    int minRow = selectedPixels[0].row;
+    int maxRow = selectedPixels[0].row;
+    int minCol = selectedPixels[0].col;
+    int maxCol = selectedPixels[0].col;
+    
+    for (const auto& pixel : selectedPixels)
+    {
+        minRow = std::min(minRow, pixel.row);
+        maxRow = std::max(maxRow, pixel.row);
+        minCol = std::min(minCol, pixel.col);
+        maxCol = std::max(maxCol, pixel.col);
+    }
+    
+    int width = maxCol - minCol + 1;
+    int height = maxRow - minRow + 1;
+    
+    // Serialize clipboard data to JSON
+    nlohmann::json clipboardJson;
+    clipboardJson["width"] = width;
+    clipboardJson["height"] = height;
+    clipboardJson["pixels"] = nlohmann::json::array();
+    
+    // Copy pixel data with relative positions
+    for (const auto& pixel : selectedPixels)
+    {
+        if (pixel.row >= 0 && pixel.row < dimensions.rows && 
+            pixel.col >= 0 && pixel.col < dimensions.cols)
+        {
+            nlohmann::json pixelJson;
+            pixelJson["relativeRow"] = pixel.row - minRow;
+            pixelJson["relativeCol"] = pixel.col - minCol;
+            pixelJson["r"] = lut[pixel.row][pixel.col].r;
+            pixelJson["g"] = lut[pixel.row][pixel.col].g;
+            pixelJson["b"] = lut[pixel.row][pixel.col].b;
+            pixelJson["a"] = lut[pixel.row][pixel.col].a;
+            clipboardJson["pixels"].push_back(pixelJson);
+        }
+    }
+    
+    std::string jsonString = clipboardJson.dump();
+    
+    // Add a custom header to identify our clipboard format
+    std::string clipboardData = "PAYDEX_LUT_CLIPBOARD:" + jsonString;
+    
+    // Copy to Windows clipboard
+    if (OpenClipboard(nullptr))
+    {
+        EmptyClipboard();
+        
+        HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, clipboardData.size() + 1);
+        if (hMem)
+        {
+            char* pMem = static_cast<char*>(GlobalLock(hMem));
+            if (pMem)
+            {
+                strcpy(pMem, clipboardData.c_str());
+                GlobalUnlock(hMem);
+                SetClipboardData(CF_TEXT, hMem);
+            }
+        }
+        
+        CloseClipboard();
+        LOG_INFO("Copied " + std::to_string(selectedPixels.size()) + " pixels to system clipboard (" + 
+                 std::to_string(width) + "x" + std::to_string(height) + ")");
+        return true;
+    }
+    else
+    {
+        LOG_WARNING("Failed to open system clipboard");
+        return false;
+    }
+}
+
+#else
+// Non-Windows platforms - placeholder implementations
+bool LutEditor::hasSystemClipboardData() { return false; }
+bool LutEditor::copyToSystemClipboard() { return false; }
+bool LutEditor::pasteFromSystemClipboard() { return false; }
+#endif
+
+// ------------------------------------------------------------
+// Load mapping for specific type
+// ------------------------------------------------------------
+void LutEditor::loadMappingForType(MappingType type)
+{
+    switch (type)
+    {
+        case MappingType::Material:
+            loadMappings("mappings_8x23.json");
+            break;
+        case MappingType::Cape:
+            loadMappings("mappings_5x16.json");
+            break;
+        case MappingType::Pattern:
+            loadMappings("mappings_1x3.json");
+            break;
+        case MappingType::Unknown:
+            generateUnknownMapping();
+            break;
+    }
+}
+
+// ------------------------------------------------------------
+// Generate unknown mapping (generic -25 to 25 sliders)
+// ------------------------------------------------------------
+void LutEditor::generateUnknownMapping()
+{
+    columnMappings.clear();
+    
+    // Generate mappings for all columns in the current LUT
+    for (int col = 1; col <= dimensions.cols; col++)
+    {
+        ColumnMapping colMapping;
+        colMapping.name = "Column " + std::to_string(col);
+        colMapping.description = "Generic column with -25 to 25 range";
+        
+        // Create generic channel mappings for R, G, B, A
+        const char* channels[4] = {"R", "G", "B", "A"};
+        for (int c = 0; c < 4; c++)
+        {
+            ChannelMapping chMapping;
+            chMapping.type = "slider";
+            chMapping.min = -25.0f;
+            chMapping.max = 25.0f;
+            chMapping.description = std::string(channels[c]) + " channel (-25 to 25)";
+            
+            colMapping.channels[channels[c]] = chMapping;
+        }
+        
+        columnMappings[col] = colMapping;
+    }
+    
+    mappingsLoaded = true;
+    LOG_INFO("Generated unknown mapping for " + std::to_string(dimensions.cols) + " columns");
+}
+
+// ------------------------------------------------------------
+// Undo/Redo System Implementation
+// ------------------------------------------------------------
+
+// Push an undo action to the stack
+void LutEditor::pushUndoAction(std::shared_ptr<UndoRedoAction> action)
+{
+    LOG_INFO("DEBUG: pushUndoAction called - desc=" + action->description + 
+             ", type=" + std::to_string(static_cast<int>(action->actionType)) + 
+             ", pixelChanges=" + std::to_string(action->pixelChanges.size()));
+    
+    // Clear redo stack when a new action is performed
+    redoStack.clear();
+    
+    // Add to undo stack
+    undoStack.push_back(action);
+    
+    // Limit undo history to prevent memory issues
+    while (undoStack.size() > MAX_UNDO_HISTORY)
+    {
+        undoStack.pop_front();
+    }
+    
+    LOG_INFO("DEBUG: Undo action successfully added to stack - total actions=" + std::to_string(undoStack.size()));
+    LOG_INFO("Undo action recorded: " + action->description);
+}
+
+// Perform undo operation
+void LutEditor::undo()
+{
+    if (undoStack.empty())
+    {
+        LOG_WARNING("No actions to undo");
+        return;
+    }
+    
+    auto action = undoStack.back();
+    undoStack.pop_back();
+    
+    LOG_INFO("Undoing: " + action->description);
+    
+    switch (action->actionType)
+    {
+        case UndoRedoAction::Type::PixelChange:
+        case UndoRedoAction::Type::MultiPixelChange:
+        {
+            // Restore old pixel values
+            for (const auto& pixelData : action->pixelChanges)
+            {
+                if (pixelData.row >= 0 && pixelData.row < dimensions.rows &&
+                    pixelData.col >= 0 && pixelData.col < dimensions.cols)
+                {
+                    lut[pixelData.row][pixelData.col] = pixelData.oldValue;
+                }
+            }
+            break;
+        }
+        case UndoRedoAction::Type::GridResize:
+        {
+            // Restore old grid dimensions and data
+            dimensions = action->oldDimensions;
+            lut = action->oldGrid;
+            break;
+        }
+    }
+    
+    // Move action to redo stack
+    redoStack.push_back(action);
+    
+    // Limit redo history
+    while (redoStack.size() > MAX_UNDO_HISTORY)
+    {
+        redoStack.pop_front();
+    }
+}
+
+// Perform redo operation
+void LutEditor::redo()
+{
+    if (redoStack.empty())
+    {
+        LOG_WARNING("No actions to redo");
+        return;
+    }
+    
+    auto action = redoStack.back();
+    redoStack.pop_back();
+    
+    LOG_INFO("Redoing: " + action->description);
+    
+    switch (action->actionType)
+    {
+        case UndoRedoAction::Type::PixelChange:
+        case UndoRedoAction::Type::MultiPixelChange:
+        {
+            // Apply new pixel values
+            for (const auto& pixelData : action->pixelChanges)
+            {
+                if (pixelData.row >= 0 && pixelData.row < dimensions.rows &&
+                    pixelData.col >= 0 && pixelData.col < dimensions.cols)
+                {
+                    lut[pixelData.row][pixelData.col] = pixelData.newValue;
+                }
+            }
+            break;
+        }
+        case UndoRedoAction::Type::GridResize:
+        {
+            // Apply new grid dimensions and data
+            dimensions = action->newDimensions;
+            // For grid resize, we need to reconstruct the new grid
+            // This is more complex and would need the new grid data stored
+            break;
+        }
+    }
+    
+    // Move action back to undo stack
+    undoStack.push_back(action);
+}
+
+// Clear all undo/redo history
+void LutEditor::clearUndoHistory()
+{
+    undoStack.clear();
+    redoStack.clear();
+    LOG_INFO("Undo/Redo history cleared");
+}
+
+// Record a single pixel change
+void LutEditor::recordPixelChange(int row, int col, const LUTEntry& oldValue, const LUTEntry& newValue, const std::string& description)
+{
+    LOG_INFO("DEBUG: recordPixelChange called - row=" + std::to_string(row) + 
+             ", col=" + std::to_string(col) + ", desc=" + description);
+    LOG_INFO("DEBUG: oldValue - r=" + std::to_string(oldValue.r) + ", g=" + std::to_string(oldValue.g) + 
+             ", b=" + std::to_string(oldValue.b) + ", a=" + std::to_string(oldValue.a));
+    LOG_INFO("DEBUG: newValue - r=" + std::to_string(newValue.r) + ", g=" + std::to_string(newValue.g) + 
+             ", b=" + std::to_string(newValue.b) + ", a=" + std::to_string(newValue.a));
+    
+    auto action = std::make_shared<UndoRedoAction>(UndoRedoAction::Type::PixelChange, description);
+    
+    UndoRedoAction::PixelData pixelData;
+    pixelData.row = row;
+    pixelData.col = col;
+    pixelData.oldValue = oldValue;
+    pixelData.newValue = newValue;
+    
+    action->pixelChanges.push_back(pixelData);
+    
+    LOG_INFO("DEBUG: Created undo action with 1 pixel change - calling pushUndoAction");
+    pushUndoAction(action);
+    LOG_INFO("DEBUG: recordPixelChange completed");
+}
+
+// Record multiple pixel changes (e.g., from paste operation)
+void LutEditor::recordMultiPixelChange(const std::vector<std::pair<PixelPosition, std::pair<LUTEntry, LUTEntry>>>& changes, const std::string& description)
+{
+    if (changes.empty()) return;
+    
+    auto action = std::make_shared<UndoRedoAction>(UndoRedoAction::Type::MultiPixelChange, description);
+    
+    for (const auto& change : changes)
+    {
+        UndoRedoAction::PixelData pixelData;
+        pixelData.row = change.first.row;
+        pixelData.col = change.first.col;
+        pixelData.oldValue = change.second.first;   // old value
+        pixelData.newValue = change.second.second;  // new value
+        
+        action->pixelChanges.push_back(pixelData);
+    }
+    
+    pushUndoAction(action);
+}
+
+// Record grid resize operation
+void LutEditor::recordGridResize(const LUTDimensions& oldDims, const LUTGrid& oldGrid, const std::string& description)
+{
+    auto action = std::make_shared<UndoRedoAction>(UndoRedoAction::Type::GridResize, description);
+    
+    action->oldDimensions = oldDims;
+    action->newDimensions = dimensions;  // Current dimensions
+    action->oldGrid = oldGrid;
+    
+    pushUndoAction(action);
+}
+
+// Set pixel value with undo recording
+void LutEditor::setPixelValue(int row, int col, const LUTEntry& newValue, const std::string& description)
+{
+    LOG_INFO("DEBUG: setPixelValue called - row=" + std::to_string(row) + 
+             ", col=" + std::to_string(col) + ", desc=" + description);
+    
+    if (row < 0 || row >= dimensions.rows || col < 0 || col >= dimensions.cols)
+    {
+        LOG_WARNING("Attempted to set pixel value out of bounds: (" + std::to_string(row) + ", " + std::to_string(col) + ")");
+        return;
+    }
+    
+    LUTEntry oldValue = lut[row][col];
+    
+    LOG_INFO("DEBUG: oldValue - r=" + std::to_string(oldValue.r) + ", g=" + std::to_string(oldValue.g) + 
+             ", b=" + std::to_string(oldValue.b) + ", a=" + std::to_string(oldValue.a));
+    LOG_INFO("DEBUG: newValue - r=" + std::to_string(newValue.r) + ", g=" + std::to_string(newValue.g) + 
+             ", b=" + std::to_string(newValue.b) + ", a=" + std::to_string(newValue.a));
+    
+    // Only record if the value actually changed
+    if (oldValue.r != newValue.r || oldValue.g != newValue.g || 
+        oldValue.b != newValue.b || oldValue.a != newValue.a)
+    {
+        LOG_INFO("DEBUG: Pixel value changed - recording undo");
+        recordPixelChange(row, col, oldValue, newValue, description);
+        lut[row][col] = newValue;
+        LOG_INFO("DEBUG: Pixel value updated and undo recorded");
+    }
+    else
+    {
+        LOG_INFO("DEBUG: Pixel value unchanged - no undo recorded");
+    }
+}
+
+// Set individual channel value with undo recording
+void LutEditor::setPixelChannel(int row, int col, int channel, float newValue, const std::string& description)
+{
+    LOG_INFO("DEBUG: setPixelChannel called - row=" + std::to_string(row) + 
+             ", col=" + std::to_string(col) + ", channel=" + std::to_string(channel) + 
+             ", newValue=" + std::to_string(newValue) + ", desc=" + description);
+    
+    if (row < 0 || row >= dimensions.rows || col < 0 || col >= dimensions.cols)
+    {
+        LOG_WARNING("Attempted to set pixel channel out of bounds: (" + std::to_string(row) + ", " + std::to_string(col) + ")");
+        return;
+    }
+    
+    if (channel < 0 || channel > 3)
+    {
+        LOG_WARNING("Invalid channel index: " + std::to_string(channel));
+        return;
+    }
+    
+    LUTEntry oldValue = lut[row][col];
+    LUTEntry newEntry = oldValue;
+    
+    LOG_INFO("DEBUG: oldValue - r=" + std::to_string(oldValue.r) + ", g=" + std::to_string(oldValue.g) + 
+             ", b=" + std::to_string(oldValue.b) + ", a=" + std::to_string(oldValue.a));
+    
+    // Set the specific channel
+    switch (channel)
+    {
+        case 0: newEntry.r = newValue; break;
+        case 1: newEntry.g = newValue; break;
+        case 2: newEntry.b = newValue; break;
+        case 3: newEntry.a = newValue; break;
+    }
+    
+    // Only record if the value actually changed
+    float* oldChannelValue = nullptr;
+    switch (channel)
+    {
+        case 0: oldChannelValue = &oldValue.r; break;
+        case 1: oldChannelValue = &oldValue.g; break;
+        case 2: oldChannelValue = &oldValue.b; break;
+        case 3: oldChannelValue = &oldValue.a; break;
+    }
+    
+    if (oldChannelValue && *oldChannelValue != newValue)
+    {
+        LOG_INFO("DEBUG: Value changed from " + std::to_string(*oldChannelValue) + " to " + std::to_string(newValue) + " - recording undo");
+        recordPixelChange(row, col, oldValue, newEntry, description);
+        lut[row][col] = newEntry;
+        LOG_INFO("DEBUG: Pixel value updated and undo recorded");
+    }
+    else
+    {
+        LOG_INFO("DEBUG: Value unchanged - no undo recorded");
+    }
+}
+
+// Show undo/redo controls in UI
+void LutEditor::showUndoRedoControls()
+{
+    ImGui::Text("Undo/Redo:");
+    
+    // Undo button
+    if (ImGui::Button("Undo") || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z) && !ImGui::GetIO().KeyShift))
+    {
+        undo();
+    }
+    
+    if (!canUndo())
+    {
+        ImGui::SameLine();
+        ImGui::TextDisabled("(No actions to undo)");
+    }
+    else
+    {
+        ImGui::SameLine();
+        ImGui::Text("(%zu actions)", undoStack.size());
+        
+        // Show tooltip with last action
+        if (ImGui::IsItemHovered() && !undoStack.empty())
+        {
+            ImGui::SetTooltip("Last action: %s", undoStack.back()->description.c_str());
+        }
+    }
+    
+    ImGui::SameLine();
+    
+    // Redo button
+    if (ImGui::Button("Redo") || (ImGui::GetIO().KeyCtrl && ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z)))
+    {
+        redo();
+    }
+    
+    if (!canRedo())
+    {
+        ImGui::SameLine();
+        ImGui::TextDisabled("(No actions to redo)");
+    }
+    else
+    {
+        ImGui::SameLine();
+        ImGui::Text("(%zu actions)", redoStack.size());
+        
+        // Show tooltip with next action
+        if (ImGui::IsItemHovered() && !redoStack.empty())
+        {
+            ImGui::SetTooltip("Next action: %s", redoStack.back()->description.c_str());
+        }
+    }
+    
+    ImGui::SameLine();
+    
+    // Clear history button
+    if (ImGui::Button("Clear History"))
+    {
+        clearUndoHistory();
+    }
+    
+    ImGui::Separator();
+}

@@ -1,0 +1,34 @@
+{
+  "columns": {
+    "1": {
+      "name": "Pattern Color",
+      "description": "Controls the base color of the pattern",
+      "channels": {
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
+        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    },
+    "2": {
+      "name": "Pattern Material Properties",
+      "description": "Controls metallic properties and pattern opacity",
+      "channels": {
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Metallic property"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Metallic property"},
+        "B": {"type": "slider", "min": 0, "max": 1, "description": "Metallic property"},
+        "A": {"type": "slider", "min": 0, "max": 1, "description": "Pattern opacity"}
+      }
+    },
+    "3": {
+      "name": "Pattern Effects",
+      "description": "Additional pattern effects and properties",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    }
+  }
+}

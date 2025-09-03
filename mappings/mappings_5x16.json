@@ -1,0 +1,164 @@
+{
+  "columns": {
+    "1": {
+      "name": "Primary Color",
+      "description": "Color for column 2 & 3",
+      "channels": {
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
+        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
+        "A": {"type": "disabled", "description": "Does nothing"}
+      }
+    },
+    "2": {
+      "name": "Color Overlay",
+      "description": "Adds a colour overlay. Red and Green rely on the blur of the ID mask to work",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Inverts green effect. Values below 1 create 'stitching' effect"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Adds radial transparency gradient"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Applies overlay without red/green effects"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Controls transparency. Negative values invert column 1 color"}
+      }
+    },
+    "3": {
+      "name": "Color Overlay 2",
+      "description": "Same as column 2. Try setting same alpha as column 2 but opposite sign to fix color issues",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Inverts green effect. Values below 1 create 'stitching' effect"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Adds radial transparency gradient"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Applies overlay without red/green effects"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Controls transparency. Negative values invert column 1 color"}
+      }
+    },
+    "4": {
+      "name": "Bumpmap Gradient Recolor",
+      "description": "Recolours the bumpmap for gradients",
+      "channels": {
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
+        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Gradient strength"}
+      }
+    },
+    "5": {
+      "name": "Icon Position",
+      "description": "Controls icons position and boundaries",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Moves sheet left/right. 0.5 = middle of cape"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Moves sheet up/down. Lower = higher"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Lateral size of atlas boundary"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Vertical size of atlas boundary"}
+      }
+    },
+    "6": {
+      "name": "Icon Focus & Bumpmap",
+      "description": "Affects icons and bumpmap gradients",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Moves decal focus laterally"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Moves decal focus vertically. 0 = middle"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Rotates the sheet"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Magnifies decal sheet. Negative = rotate left"}
+      }
+    },
+    "7": {
+      "name": "Icon & Bumpmap Effects",
+      "description": "Affects icons and bumpmaps",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Decal strength/bumpmap effect. 1 = sticker-like. Negative = color inversion"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Decal transparency. 1 = opaque, lower = base colors bleed through"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Gradient size. Positive = reduce, negative = increase, 0 = middle"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Gradient transparency. Sign affects gradient direction"}
+      }
+    },
+    "8": {
+      "name": "Unknown Column 8",
+      "description": "Further testing required",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    },
+    "9": {
+      "name": "Unknown Column 9",
+      "description": "Further testing required",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    },
+    "10": {
+      "name": "Bumpmap Fold Paint",
+      "description": "Paints bumpmap within cape folds",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Paints bumpmap in folds. Color from column 3 of primary LUT"}
+      }
+    },
+    "11": {
+      "name": "Unknown Column 11",
+      "description": "Further testing required",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    },
+    "12": {
+      "name": "Unknown Column 12",
+      "description": "Further testing required",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    },
+    "13": {
+      "name": "Unknown Column 13",
+      "description": "Further testing required",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    },
+    "14": {
+      "name": "Unknown Column 14",
+      "description": "Further testing required",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    },
+    "15": {
+      "name": "Unknown Column 15",
+      "description": "Further testing required",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    },
+    "16": {
+      "name": "Unknown Column 16",
+      "description": "Further testing required",
+      "channels": {
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+      }
+    }
+  }
+}

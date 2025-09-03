@@ -1,0 +1,11 @@
+Column 1
+RGB Values: Color
+Alpha Value: Unknown
+Column 2
+RGB Values: Metallic [0 to 1]
+Alpha Value: Pattern Opacity
+Column 3
+RGB Values: Unknown
+Alpha Value: Unknown
+
+

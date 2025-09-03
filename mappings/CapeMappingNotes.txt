@@ -1,0 +1,80 @@
+-
+Column 1 is colour for column 2 & 3
+
+RGB is what you'd expect.
+
+Alpha does nothing.
+
+-
+Column 2 adds a colour overlay. 
+
+IMPORTANT: Red and Green rely on the blur of the ID mask to work. If you have an extremely sharp and high-res custom ID mask, you will get a weaker effect.
+
+Red inverts the effect of green. Values below 1 causes the effect to bleed in, allowing you to create the 'stitching' effect seen on a lot of capes. 
+ 
+Green adds a radial transparency gradient.
+
+Blue applies the overlay again without the effects of red and green. 
+
+Alpha controls transparency. Negative values invert the colour in column 1.
+
+The overlay recolours decals as well, which can be useful in some circumstances.
+
+-
+Column 3 is the same as column 2. 
+
+If you notice the colour of the overlay being off at max opacity, try setting this column to be the same alpha as the second column, but the opposite sign. Seems to fix it.
+
+-
+Column 4 recolours the bump-map for gradients.
+
+Red green and blue are colour.
+
+Alpha is gradient strength.
+
+See column 7 for more info.
+
+-
+Column 5 controls icons.
+
+Red moves the sheet and boundaries left and right. A value of .5 is the middle of the cape.
+
+Green is same as above but vertical. Lower values increase height.
+
+Blue is lateral size of atlas boundary. Higher means more of the sheet appears on the cape.
+
+Alpha is vertical size of atlas boundary.
+
+-
+Column 6 also affects icons as well as bump-map gradients.
+
+Red moves the decal focus laterally. (This means that the location of the decal boundaries wont move, but you can move the decal sheet, allowing you to choose a different decal and/or move one to fit the boundaries.)
+
+Green moves the decal focus vertically. (To make figuring out the value easier, imagine that a value of zero is the middle of the decal sheet. You increase the value to move up, decrease to move down. Same for lateral movement)
+
+Blue rotates the sheet.
+
+Alpha magnifies the decal sheet. (This does NOT increase the boundaries with it. You must edit those to fit the new sizes.) Negative values seem to rotate the sheet onto its left side.
+
+Inside of capes seem to be unable to have icons.
+
+-
+Column 7 once again affects icons and bump-maps.
+
+Red is decal strength/effect of bump-map on decals. Basically, at max value (1) it looks like HTV shirts or a sticker. Negative values seem to cause colour inversion of the bump-map over the decal.
+
+Green is decal transparency. Difference between this and above is that the lower the value (1 is opaque) the more the capes base colours bleed through. Negative values don't seem to do anything different than positive.
+
+Blue effects gradient of bump-map recolour. Seems like positive values reduce size, and negative values increase it. 0 is a middle ground rather than nothing.
+
+Alpha I'm not sure about. I'm leaning on this being gradient transparency, as having this higher than 1 didn't seem to do anything, while putting column 4s alpha over 1 increases how strongly it covers up the overlay of column 2/3.
+Also, having the value be negative when the alpha of column 4 is postive and vice-versa makes the gradient start from the bottom, while having them the same sign makes it appear at the stop.  
+
+-
+Column 10
+
+RGB unknown.
+
+Alpha paints the bump-map within the folds of the cape. Colour is from column 3 of the primary LUT. You can see this on effect the green part of the Martyris Rex cape.
+
+--

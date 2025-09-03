@@ -1,0 +1,200 @@
+LUT Notes
+
+R = Red Channel
+G = Green Channel
+B = Blue Channel
+A = Alpha Channel
+
+___________________________________________________________________________________
+
+ROWS 1-8 (Up to Down)
+___________________________________________________________________________________
+
+1st Row - Red Channel on 1st Photo of ID Mask Array
+
+2nd Row - Green Channel on 1st Photo of ID Mask Array
+
+3rd Row - Blue Channel on 1st Photo of ID Mask Array
+
+4th Row - Alpha Channel on 1st Photo of ID Mask Array
+
+5th Row - Red Channel on 2nd Photo of ID Mask Array
+
+6th Row - Green Channel on 2nd Photo of ID Mask Array
+
+7th Row - Blue Channel on 2nd Photo of ID Mask Array
+
+8th Row - Alpha Channel on 2nd Photo of ID Mask Array
+
+___________________________________________________________________________________
+
+Columns 1-23 (Left to Right)
+___________________________________________________________________________________
+
+------------------------------------------------------------------------------------
+01st Column | Primary Texture Color
+------------------------------------------------------------------------------------
+RGB = Controls Color
+A = Changes nothing
+
+------------------------------------------------------------------------------------
+02nd Column | Bump Map Texture
+------------------------------------------------------------------------------------
+Changes how the Texture looks
+
+R = 0-25
+G = Must set to 1 and activate 23rd Column (Bump Map Texture Profile) 
+B = Changes nothing
+A = Changes nothing
+
+------------------------------------------------------------------------------------
+03rd Column | Bump Map Texture Color (Keep all channels at 0 to disable)
+------------------------------------------------------------------------------------
+RGB = Controls Color
+A = Changes nothing
+
+------------------------------------------------------------------------------------
+04th Column | Bump Map Blemishes (Keep all channels at 0 to disable)
+------------------------------------------------------------------------------------
+Adds additional Blemishes onto Bump Map
+
+R = Controls Blemish 1 intensity
+G = Controls Blemish 2 intensity
+B = Controls Bump Map Transparency
+A = Controls Ambient Occlusion
+
+------------------------------------------------------------------------------------
+05th Column | Bump Map Curvature (Keep all channels at 0 to disable)
+------------------------------------------------------------------------------------
+Changes the position of where the texture is placed
+
+R = Controls blur intensity
+G = Controls X-axis
+B = Controls Y-axis
+A = Testing shows this controls nothing
+
+------------------------------------------------------------------------------------
+06th Column | Bump Map Color Metal
+------------------------------------------------------------------------------------
+Changes 3rd Column to be Metal
+
+RGB = Changes Nothing
+A = Controls how metallic the texture becomes 0-1
+
+------------------------------------------------------------------------------------
+07th Column | Primary Color Metal
+------------------------------------------------------------------------------------
+Changes 1st Column to be Metal
+
+RGB = Changes Nothing
+A = Controls how metallic the texture becomes 0-1
+
+------------------------------------------------------------------------------------
+08th Column | Bump Map Grime
+------------------------------------------------------------------------------------
+
+R = Controls Red Channel
+G = Controls Green Channel
+B = Controls Blue Channel
+A = Controls Alpha Channel
+
+------------------------------------------------------------------------------------
+09th Column | Unknown
+------------------------------------------------------------------------------------
+Further testing required
+
+------------------------------------------------------------------------------------
+10th Column | Specular (Keep all channels at 0 to disable)
+------------------------------------------------------------------------------------
+Adds Oil-like Blemishes to Texture 
+
+R = Testing shows this controls nothing
+G = Further in-game testing required
+B = Further in-game testing required
+A = Further in-game testing required
+
+------------------------------------------------------------------------------------
+11th Column | Gloss/Matte Texture
+------------------------------------------------------------------------------------
+Changes texture to be Glossy or Matte. Red channel only matters, Experiment between 0 (Gloss) to 1 (Matte) for the right look.
+
+------------------------------------------------------------------------------------
+12th Column | Unknown
+------------------------------------------------------------------------------------
+Further testing required
+
+------------------------------------------------------------------------------------
+13th Column | Unsure
+------------------------------------------------------------------------------------
+Add an aura like glow over Texture
+
+RGB = Controls Color (Testing shows it does noting without Alpha).
+A = 0.01-1 activates glowing color on top of Texture. Set Alpha to 0 to disable.
+
+------------------------------------------------------------------------------------
+14th Column | Emissive Glow 
+------------------------------------------------------------------------------------
+Make the Rows Texture glow. To activate, set Columns 1, 3, and 6 Alpha as listed below.
+
+RGB = Controls Color
+A = 0 (Disabled), 0.23 (Half Glow), .46 (Full Glow)
+
+------------------------------------------------------------------------------------
+15th Column | Unsure
+------------------------------------------------------------------------------------
+Overrides texture to be Metallic Dark blue if you have any shade of blue. Highly Suggest to keep all channels at 0 to disable
+
+------------------------------------------------------------------------------------
+16th Column | Unknown
+------------------------------------------------------------------------------------
+Further testing required
+
+------------------------------------------------------------------------------------
+17th Column | Camo Color 1
+------------------------------------------------------------------------------------
+RGB = Controls Color
+A = Inverts Metal
+
+------------------------------------------------------------------------------------
+18th Column | Camo Color 2
+------------------------------------------------------------------------------------
+RGB = Controls Color
+A = Inverts Metal
+
+------------------------------------------------------------------------------------
+19th Column | Camo Color 3
+------------------------------------------------------------------------------------
+RGB = Controls Color
+A = Inverts Metal
+
+------------------------------------------------------------------------------------
+20th Column | Camo Color 4
+------------------------------------------------------------------------------------
+This column is only used on Camo Types 0 & 1
+
+RGB = Controls Color
+A = Inverts Metal
+
+------------------------------------------------------------------------------------
+21th Column | Camo Fade
+------------------------------------------------------------------------------------
+RGB = Further In-game Testing required
+A = Controls how much the camo fades
+
+------------------------------------------------------------------------------------
+22nd Column | Camo Profile Texture (Keep RGB channels at 0 and Alpha at -1 to disable)
+ ------------------------------------------------------------------------------------
+R = Set at 20 to activate
+G = Controls Camo Color 1 Size
+B = Controls Camo Size
+A = Controls Camo Type (-1-5) 
+
+------------------------------------------------------------------------------------
+23rd Column | Bump Map Texture Profile (Keep all channels at 0 to disable)
+------------------------------------------------------------------------------------
+Changes the position of where the texture is placed
+
+R = Controls X-axis
+G = Controls Y-axis
+B = Controls Gloss Intensity (-1 to 1)
+A = Further In-game Testing required
