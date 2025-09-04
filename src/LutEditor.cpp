@@ -1874,16 +1874,18 @@ bool LutEditor::pasteFromSystemClipboard() { return false; }
 // ------------------------------------------------------------
 void LutEditor::loadMappingForType(MappingType type)
 {
+    std::string baseDir = getExecutableDir();
+
     switch (type)
     {
         case MappingType::Material:
-            loadMappings("mappings_8x23.json");
+            loadMappings(baseDir + "/mappings_8x23.json");
             break;
         case MappingType::Cape:
-            loadMappings("mappings_5x16.json");
+            loadMappings(baseDir + "/mappings_5x16.json");
             break;
         case MappingType::Pattern:
-            loadMappings("mappings_1x3.json");
+            loadMappings(baseDir + "/mappings_1x3.json");
             break;
         case MappingType::Unknown:
             generateUnknownMapping();
