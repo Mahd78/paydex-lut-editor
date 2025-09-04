@@ -192,4 +192,7 @@ private:
     
     // UI for undo/redo
     void showUndoRedoControls();
+
+    // Helper to get exe location
+    std::string getExecutableDir();
 };

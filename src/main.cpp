@@ -99,6 +99,12 @@ int main(int argc, char* argv[])
 
         ImGui::StyleColorsDark();
 
+        // Clear default fonts
+        io.Fonts->Clear();
+
+        // Load Segoe UI
+        io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/segoeui.ttf", 22.0f);
+
         // Setup Platform/Renderer bindings
         ImGui_ImplSDL2_InitForOpenGL(window, gl_context);
         ImGui_ImplOpenGL3_Init("#version 150");
