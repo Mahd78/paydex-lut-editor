@@ -8,6 +8,9 @@
 #include <array>
 #include <deque>
 #include <memory>
+#include <ctime>
+#include <unordered_map>
+#include <ctime>
 
 // Forward declaration for ImGui types
 struct ImVec4;
@@ -199,4 +202,38 @@ private:
 
     // Helper to get exe location
     std::string getExecutableDir();
+
+    // Row preset system
+    struct RowPreset
+    {
+        std::string name;
+        std::vector<LUTEntry> rowData;
+        std::string timestamp;
+        
+        RowPreset() = default;
+        RowPreset(const std::string& presetName, const std::vector<LUTEntry>& data)
+            : name(presetName), rowData(data)
+        {
+            // Set timestamp to current time
+            time_t now = time(nullptr);
+            timestamp = std::ctime(&now);
+            if (!timestamp.empty() && timestamp.back() == '\n') {
+                timestamp.pop_back();
+            }
+        }
+    };
+
+    // Row preset management
+    std::unordered_map<std::string, RowPreset> rowPresets;
+    std::array<char, 256> newPresetName;
+    std::string selectedPreset;
+    bool showPresetsWindow = true;
+
+    // Row preset methods
+    void saveRowAsPreset(int row);
+    void applyPresetToRow(int targetRow, const std::string& presetName);
+    void loadPresets();
+    void savePresets();
+    void showPresetsWindowUI();
+    void deletePreset(const std::string& presetName);
 };

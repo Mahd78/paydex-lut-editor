@@ -39,6 +39,12 @@ LutEditor::LutEditor()
     
     // Initialize undo/redo system
     clearUndoHistory();
+    
+    // Initialize preset name buffer
+    newPresetName.fill('\0');
+    
+    // Load presets on startup
+    loadPresets();
 }
 
 // ------------------------------------------------------------
@@ -366,6 +372,9 @@ void LutEditor::draw()
     {
         showPixelGrid();
     }
+    
+    // Show presets window
+    showPresetsWindowUI();
 }
 
 // ------------------------------------------------------------
@@ -607,6 +616,10 @@ void LutEditor::showOptionsWindow()
         ImGui::SameLine();
         ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Visual representation of the LUT");
     }
+    
+    ImGui::Checkbox("Show Row Presets", &showPresetsWindow);
+    ImGui::SameLine();
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Manage and apply row presets");
     
     ImGui::End();
 }
@@ -2379,9 +2392,300 @@ bool LutEditor::bulkConvertToEXR(const std::string& folderPath)
     }
     catch (const std::exception& e)
     {
-        LOG_ERROR("Bulk conversion failed: " + std::string(e.what()));
-        return false;
+    LOG_ERROR("Bulk conversion failed: " + std::string(e.what()));
+    return false;
+  }
+}
+
+// ------------------------------------------------------------
+// Row Preset System Implementation
+// ------------------------------------------------------------
+
+// Save a row as a preset
+void LutEditor::saveRowAsPreset(int row)
+{
+    if (row < 0 || row >= dimensions.rows)
+    {
+        LOG_WARNING("Invalid row number for saving preset: " + std::to_string(row));
+        return;
     }
+
+    std::string presetNameStr(newPresetName.data());
+    if (presetNameStr.empty())
+    {
+        LOG_WARNING("Cannot save preset with empty name");
+        return;
+    }
+
+    // Check if preset name already exists
+    if (rowPresets.find(presetNameStr) != rowPresets.end())
+    {
+        LOG_WARNING("Preset name already exists: " + presetNameStr);
+        return;
+    }
+
+    // Copy the row data
+    std::vector<LUTEntry> rowData;
+    for (int col = 0; col < dimensions.cols; col++)
+    {
+        rowData.push_back(lut[row][col]);
+    }
+
+    // Create and save the preset
+    RowPreset preset(presetNameStr, rowData);
+    rowPresets[presetNameStr] = preset;
+
+    LOG_INFO("Saved row " + std::to_string(row + 1) + " as preset: " + presetNameStr);
+    
+    // Save presets to file
+    savePresets();
+    
+    // Clear the preset name for next use
+    newPresetName.fill('\0');
+}
+
+// Apply a preset to a target row
+void LutEditor::applyPresetToRow(int targetRow, const std::string& presetName)
+{
+    if (targetRow < 0 || targetRow >= dimensions.rows)
+    {
+        LOG_WARNING("Invalid target row number: " + std::to_string(targetRow));
+        return;
+    }
+
+    if (rowPresets.find(presetName) == rowPresets.end())
+    {
+        LOG_WARNING("Preset not found: " + presetName);
+        return;
+    }
+
+    const RowPreset& preset = rowPresets[presetName];
+    
+    // Collect changes for undo recording
+    std::vector<std::pair<PixelPosition, std::pair<LUTEntry, LUTEntry>>> changes;
+    
+    for (int col = 0; col < dimensions.cols && col < preset.rowData.size(); col++)
+    {
+        LUTEntry oldValue = lut[targetRow][col];
+        LUTEntry newValue = preset.rowData[col];
+        
+        if (oldValue.r != newValue.r || oldValue.g != newValue.g || 
+            oldValue.b != newValue.b || oldValue.a != newValue.a)
+        {
+            changes.emplace_back(
+                PixelPosition(targetRow, col),
+                std::make_pair(oldValue, newValue)
+            );
+            lut[targetRow][col] = newValue;
+        }
+    }
+
+    // Record the change as a single undo action
+    if (!changes.empty())
+    {
+        recordMultiPixelChange(changes, "Apply preset '" + presetName + "' to row " + std::to_string(targetRow + 1));
+    }
+
+    LOG_INFO("Applied preset '" + presetName + "' to row " + std::to_string(targetRow + 1));
+}
+
+// Load presets from file
+void LutEditor::loadPresets()
+{
+    std::string presetsPath = getExecutableDir() + "/row_presets.json";
+    std::ifstream file(presetsPath);
+    
+    if (!file.is_open())
+    {
+        LOG_INFO("No presets file found at: " + presetsPath);
+        return;
+    }
+
+    try
+    {
+        nlohmann::json j;
+        file >> j;
+        
+        rowPresets.clear();
+        
+        for (const auto& [presetName, presetData] : j.items())
+        {
+            RowPreset preset;
+            preset.name = presetName;
+            preset.timestamp = presetData.value("timestamp", "");
+            
+            if (presetData.contains("rowData"))
+            {
+                for (const auto& entryJson : presetData["rowData"])
+                {
+                    LUTEntry entry;
+                    entry.r = entryJson.value("r", 0.0f);
+                    entry.g = entryJson.value("g", 0.0f);
+                    entry.b = entryJson.value("b", 0.0f);
+                    entry.a = entryJson.value("a", 0.0f);
+                    preset.rowData.push_back(entry);
+                }
+            }
+            
+            rowPresets[presetName] = preset;
+        }
+        
+        LOG_INFO("Loaded " + std::to_string(rowPresets.size()) + " row presets");
+    }
+    catch (const std::exception& e)
+    {
+        LOG_ERROR("Failed to load presets: " + std::string(e.what()));
+        rowPresets.clear();
+    }
+}
+
+// Save presets to file
+void LutEditor::savePresets()
+{
+    std::string presetsPath = getExecutableDir() + "/row_presets.json";
+    std::ofstream file(presetsPath);
+    
+    if (!file.is_open())
+    {
+        LOG_ERROR("Failed to open presets file for writing: " + presetsPath);
+        return;
+    }
+
+    try
+    {
+        nlohmann::json j;
+        
+        for (const auto& [presetName, preset] : rowPresets)
+        {
+            nlohmann::json presetJson;
+            presetJson["timestamp"] = preset.timestamp;
+            
+            nlohmann::json rowDataJson = nlohmann::json::array();
+            for (const auto& entry : preset.rowData)
+            {
+                nlohmann::json entryJson;
+                entryJson["r"] = entry.r;
+                entryJson["g"] = entry.g;
+                entryJson["b"] = entry.b;
+                entryJson["a"] = entry.a;
+                rowDataJson.push_back(entryJson);
+            }
+            presetJson["rowData"] = rowDataJson;
+            
+            j[presetName] = presetJson;
+        }
+        
+        file << j.dump(2);
+        LOG_INFO("Saved " + std::to_string(rowPresets.size()) + " row presets to: " + presetsPath);
+    }
+    catch (const std::exception& e)
+    {
+        LOG_ERROR("Failed to save presets: " + std::string(e.what()));
+    }
+}
+
+// Delete a preset
+void LutEditor::deletePreset(const std::string& presetName)
+{
+    if (rowPresets.find(presetName) != rowPresets.end())
+    {
+        rowPresets.erase(presetName);
+        savePresets();
+        LOG_INFO("Deleted preset: " + presetName);
+    }
+    else
+    {
+        LOG_WARNING("Cannot delete preset - not found: " + presetName);
+    }
+}
+
+// Show presets window UI
+void LutEditor::showPresetsWindowUI()
+{
+    if (!showPresetsWindow)
+        return;
+
+    ImGui::Begin("Row Presets", &showPresetsWindow);
+    
+    ImGui::Text("Row Preset Management");
+    ImGui::Separator();
+    
+    // Save current row as preset
+    ImGui::Text("Save Current Row as Preset:");
+    static int saveRowNum = 1;
+    ImGui::SetNextItemWidth(100);
+    ImGui::InputInt("Row##SaveRow", &saveRowNum, 1, 1);
+    saveRowNum = std::max(1, std::min(saveRowNum, dimensions.rows));
+    
+    ImGui::InputText("Preset Name##NewPreset", newPresetName.data(), newPresetName.size());
+    
+    if (ImGui::Button("Save Preset") && strlen(newPresetName.data()) > 0)
+    {
+        saveRowAsPreset(saveRowNum - 1); // Convert to 0-based index
+    }
+    
+    ImGui::Separator();
+    
+    // Apply preset to row
+    ImGui::Text("Apply Preset to Row:");
+    static int applyRowNum = 1;
+    ImGui::SetNextItemWidth(100);
+    ImGui::InputInt("Row##ApplyRow", &applyRowNum, 1, 1);
+    applyRowNum = std::max(1, std::min(applyRowNum, dimensions.rows));
+    
+    if (ImGui::BeginCombo("Select Preset##PresetCombo", selectedPreset.empty() ? "Select a preset..." : selectedPreset.c_str()))
+    {
+        for (const auto& [presetName, preset] : rowPresets)
+        {
+            bool isSelected = (selectedPreset == presetName);
+            if (ImGui::Selectable(presetName.c_str(), isSelected))
+            {
+                selectedPreset = presetName;
+            }
+            if (isSelected)
+                ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    
+    if (ImGui::Button("Apply Preset") && !selectedPreset.empty())
+    {
+        applyPresetToRow(applyRowNum - 1, selectedPreset); // Convert to 0-based index
+    }
+    
+    ImGui::Separator();
+    
+    // List of existing presets
+    ImGui::Text("Existing Presets (%zu):", rowPresets.size());
+    
+    if (rowPresets.empty())
+    {
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "No presets saved yet");
+    }
+    else
+    {
+        for (const auto& [presetName, preset] : rowPresets)
+        {
+            ImGui::PushID(presetName.c_str());
+            
+            ImGui::Text("%s", presetName.c_str());
+            if (!preset.timestamp.empty())
+            {
+                ImGui::SameLine();
+                ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "(%s)", preset.timestamp.c_str());
+            }
+            
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Delete"))
+            {
+                deletePreset(presetName);
+            }
+            
+            ImGui::PopID();
+        }
+    }
+    
+    ImGui::End();
 }
 
 bool LutEditor::bulkConvertToDDS(const std::string& folderPath)
