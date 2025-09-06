@@ -230,6 +230,10 @@ private:
     std::string selectedPreset;
     bool showPresetsWindow = true;
 
+    // Middle-click snap functionality
+    PixelPosition snappedPixel;
+    bool hasSnappedPixel = false;
+
     // Row preset methods
     void saveRowAsPreset(int row);
     void applyPresetToRow(int targetRow, const std::string& presetName);

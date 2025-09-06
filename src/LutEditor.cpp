@@ -680,7 +680,7 @@ void LutEditor::showOptionsWindow()
     
     if (ImGui::Button("Bulk Convert to EXR"))
     {
-        std::string folderPath = FileDialog::selectFolder("Select folder with DDS files to convert to EXR", getExecutableDir());
+        std::string folderPath = FileDialog::selectFolder("Select folder with DDS files to convert to EXR");
         if (!folderPath.empty())
         {
             bulkConvertToEXR(folderPath);
@@ -690,7 +690,7 @@ void LutEditor::showOptionsWindow()
     ImGui::SameLine();
     if (ImGui::Button("Bulk Convert to DDS"))
     {
-        std::string folderPath = FileDialog::selectFolder("Select folder with EXR files to convert to DDS", getExecutableDir());
+        std::string folderPath = FileDialog::selectFolder("Select folder with EXR files to convert to DDS");
         if (!folderPath.empty())
         {
             bulkConvertToDDS(folderPath);
@@ -1161,6 +1161,13 @@ void LutEditor::showGrid()
                 int columnNum = col + 1; // 1-based indexing for display
                 LUTEntry& entry = lut[row][col];
                 ImGui::PushID(row * dimensions.cols + col);
+
+                // Auto-scroll to snapped pixel if it matches this row
+                if (hasSnappedPixel && snappedPixel.row == row && snappedPixel.col == col)
+                {
+                    ImGui::SetScrollHereY(0.0f); // Center vertically
+                    hasSnappedPixel = false; // Reset after scrolling
+                }
                 
                 std::string columnLabel = "Column " + std::to_string(columnNum);
                 
@@ -1389,6 +1396,7 @@ void LutEditor::showPixelGrid()
     {
 	ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Left click + drag: Select rectangle");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl + left click: Toggle individual pixels");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Middle click: Scroll to pixel in editor window");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Right click: Paste at position");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl+C: Copy selection");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl+V: Paste at mouse position");
@@ -1591,6 +1599,17 @@ void LutEditor::showPixelGrid()
             {
                 LOG_INFO("Right click detected - attempting to paste from system clipboard");
                 pasteSelection(mouseRow, mouseCol);
+            }
+            
+            // Middle mouse button - snap to pixel in LUT editor
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
+            {
+                LOG_INFO("Middle click detected - snapping to pixel (" + std::to_string(mouseRow) + ", " + std::to_string(mouseCol) + ")");
+                snappedPixel = PixelPosition(mouseRow, mouseCol);
+                hasSnappedPixel = true;
+                
+                // Show notification
+                ImGui::OpenPopup("SnapNotification");
             }
         }
         
