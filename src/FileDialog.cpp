@@ -6,6 +6,7 @@
 #include <shlobj.h>
 #include <iostream>
 #include <sstream>
+#include <filesystem>
 
 std::string FileDialog::openFile(
     const std::string& title,
@@ -124,6 +125,95 @@ std::string FileDialog::buildFilterString(const std::vector<Filter>& filters)
     oss << '\0';
     
     return oss.str();
+}
+
+std::string FileDialog::selectFolder(
+    const std::string& title,
+    const std::string& defaultPath)
+{
+    BROWSEINFOA bi;
+    char szDisplayName[MAX_PATH];
+    char szPath[MAX_PATH];
+    LPITEMIDLIST pidl;
+    
+    ZeroMemory(&bi, sizeof(bi));
+    bi.hwndOwner = GetActiveWindow();
+    bi.pszDisplayName = szDisplayName;
+    bi.lpszTitle = title.c_str();
+    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+    
+    // Set initial directory if provided
+    if (!defaultPath.empty())
+    {
+        // Convert the path to an ITEMIDLIST
+        LPITEMIDLIST pidlDefault = ILCreateFromPathA(defaultPath.c_str());
+        if (pidlDefault)
+        {
+            bi.pidlRoot = pidlDefault;
+        }
+    }
+    
+    pidl = SHBrowseForFolderA(&bi);
+    if (pidl != nullptr)
+    {
+        if (SHGetPathFromIDListA(pidl, szPath))
+        {
+            // Free the PIDL allocated by SHBrowseForFolder
+            IMalloc* imalloc = nullptr;
+            if (SUCCEEDED(SHGetMalloc(&imalloc)))
+            {
+                imalloc->Free(pidl);
+                imalloc->Release();
+            }
+            
+            // Free the default PIDL if we created one
+            if (bi.pidlRoot)
+            {
+                IMalloc* imalloc = nullptr;
+                if (SUCCEEDED(SHGetMalloc(&imalloc)))
+                {
+                    imalloc->Free((void*)bi.pidlRoot);
+                    imalloc->Release();
+                }
+            }
+            
+            return std::string(szPath);
+        }
+        
+        // Free the PIDL allocated by SHBrowseForFolder
+        IMalloc* imalloc = nullptr;
+        if (SUCCEEDED(SHGetMalloc(&imalloc)))
+        {
+            imalloc->Free(pidl);
+            imalloc->Release();
+        }
+        
+        // Free the default PIDL if we created one
+        if (bi.pidlRoot)
+        {
+            IMalloc* imalloc = nullptr;
+            if (SUCCEEDED(SHGetMalloc(&imalloc)))
+            {
+                imalloc->Free((void*)bi.pidlRoot);
+                imalloc->Release();
+            }
+        }
+    }
+    else
+    {
+        // Free the default PIDL if we created one
+        if (bi.pidlRoot)
+        {
+            IMalloc* imalloc = nullptr;
+            if (SUCCEEDED(SHGetMalloc(&imalloc)))
+            {
+                imalloc->Free((void*)bi.pidlRoot);
+                imalloc->Release();
+            }
+        }
+    }
+    
+    return ""; // User cancelled or error occurred
 }
 
 #else

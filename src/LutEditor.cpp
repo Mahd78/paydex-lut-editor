@@ -573,6 +573,31 @@ void LutEditor::showOptionsWindow()
         ImGui::Separator();
     }
     
+    // Bulk conversion section
+    ImGui::Text("Bulk Conversion:");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Convert all files in a folder to different format");
+    
+    if (ImGui::Button("Bulk Convert to EXR"))
+    {
+        std::string folderPath = FileDialog::selectFolder("Select folder with DDS files to convert to EXR", getExecutableDir());
+        if (!folderPath.empty())
+        {
+            bulkConvertToEXR(folderPath);
+        }
+    }
+    
+    ImGui::SameLine();
+    if (ImGui::Button("Bulk Convert to DDS"))
+    {
+        std::string folderPath = FileDialog::selectFolder("Select folder with EXR files to convert to DDS", getExecutableDir());
+        if (!folderPath.empty())
+        {
+            bulkConvertToDDS(folderPath);
+        }
+    }
+    
+    ImGui::Separator();
+    
     // Window visibility controls
     ImGui::Text("Window Visibility:");
     
@@ -2273,4 +2298,168 @@ std::string LutEditor::getExecutableDir()
     char buffer[MAX_PATH];
     GetModuleFileNameA(nullptr, buffer, MAX_PATH);
     return std::filesystem::path(buffer).parent_path().string();
+}
+
+// ------------------------------------------------------------
+// Bulk conversion methods
+// ------------------------------------------------------------
+
+bool LutEditor::bulkConvertToEXR(const std::string& folderPath)
+{
+    if (folderPath.empty())
+    {
+        LOG_ERROR("No folder selected for bulk conversion");
+        return false;
+    }
+
+    try
+    {
+        namespace fs = std::filesystem;
+        
+        // Check if folder exists
+        if (!fs::exists(folderPath) || !fs::is_directory(folderPath))
+        {
+            LOG_ERROR("Folder does not exist or is not a directory: " + folderPath);
+            return false;
+        }
+
+        int convertedCount = 0;
+        int errorCount = 0;
+
+        // Iterate through all files in the folder
+        for (const auto& entry : fs::directory_iterator(folderPath))
+        {
+            if (entry.is_regular_file())
+            {
+                std::string filePath = entry.path().string();
+                std::string extension = entry.path().extension().string();
+                
+                // Convert to lowercase for comparison
+                std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
+                
+                // Only process DDS files
+                if (extension == ".dds")
+                {
+                    LOG_INFO("Processing DDS file: " + filePath);
+                    
+                    // Load the DDS file
+                    LUTGrid tempLut;
+                    LUTDimensions tempDims;
+                    
+                    if (DdsReader::load(filePath, tempLut, tempDims))
+                    {
+                        // Create output path with .exr extension
+                        fs::path outputPath = entry.path();
+                        outputPath.replace_extension(".exr");
+                        
+                        // Save as EXR
+                        if (ExrWriter::save(outputPath.string(), tempLut, tempDims))
+                        {
+                            LOG_INFO("Successfully converted to EXR: " + outputPath.string());
+                            convertedCount++;
+                        }
+                        else
+                        {
+                            LOG_ERROR("Failed to save EXR: " + outputPath.string());
+                            errorCount++;
+                        }
+                    }
+                    else
+                    {
+                        LOG_ERROR("Failed to load DDS: " + filePath);
+                        errorCount++;
+                    }
+                }
+            }
+        }
+
+        LOG_INFO("Bulk conversion completed: " + std::to_string(convertedCount) + 
+                 " files converted, " + std::to_string(errorCount) + " errors");
+        return convertedCount > 0;
+    }
+    catch (const std::exception& e)
+    {
+        LOG_ERROR("Bulk conversion failed: " + std::string(e.what()));
+        return false;
+    }
+}
+
+bool LutEditor::bulkConvertToDDS(const std::string& folderPath)
+{
+    if (folderPath.empty())
+    {
+        LOG_ERROR("No folder selected for bulk conversion");
+        return false;
+    }
+
+    try
+    {
+        namespace fs = std::filesystem;
+        
+        // Check if folder exists
+        if (!fs::exists(folderPath) || !fs::is_directory(folderPath))
+        {
+            LOG_ERROR("Folder does not exist or is not a directory: " + folderPath);
+            return false;
+        }
+
+        int convertedCount = 0;
+        int errorCount = 0;
+
+        // Iterate through all files in the folder
+        for (const auto& entry : fs::directory_iterator(folderPath))
+        {
+            if (entry.is_regular_file())
+            {
+                std::string filePath = entry.path().string();
+                std::string extension = entry.path().extension().string();
+                
+                // Convert to lowercase for comparison
+                std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
+                
+                // Only process EXR files
+                if (extension == ".exr")
+                {
+                    LOG_INFO("Processing EXR file: " + filePath);
+                    
+                    // Load the EXR file
+                    LUTGrid tempLut;
+                    LUTDimensions tempDims;
+                    
+                    if (ExrLoader::load(filePath, tempLut, tempDims))
+                    {
+                        // Create output path with .dds extension
+                        fs::path outputPath = entry.path();
+                        outputPath.replace_extension(".dds");
+                        
+                        // Save as DDS
+                        if (DdsWriter::save(outputPath.string(), tempLut, tempDims))
+                        {
+                            LOG_INFO("Successfully converted to DDS: " + outputPath.string());
+                            convertedCount++;
+                        }
+                        else
+                        {
+                            LOG_ERROR("Failed to save DDS: " + outputPath.string());
+                            errorCount++;
+                        }
+                    }
+                    else
+                    {
+                        LOG_ERROR("Failed to load EXR: " + filePath);
+                        errorCount++;
+                    }
+                }
+            }
+        }
+
+        LOG_INFO("Bulk conversion completed: " + std::to_string(convertedCount) + 
+                 " files converted, " + std::to_string(errorCount) + " errors");
+        return convertedCount > 0;
+    }
+    catch (const std::exception& e)
+    {
+        LOG_ERROR("Bulk conversion failed: " + std::string(e.what()));
+        return false;
+    }
 }

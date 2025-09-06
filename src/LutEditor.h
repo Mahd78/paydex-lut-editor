@@ -47,6 +47,10 @@ public:
     // Drag and drop support
     bool handleDroppedFile(const std::string& filePath);
 
+    // Bulk conversion functionality
+    bool bulkConvertToEXR(const std::string& folderPath);
+    bool bulkConvertToDDS(const std::string& folderPath);
+
 private:
     LUTGrid lut;
     LUTDimensions dimensions;

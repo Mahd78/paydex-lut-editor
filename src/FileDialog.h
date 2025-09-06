@@ -27,6 +27,12 @@ public:
         const std::string& defaultName = ""
     );
 
+    // Select folder dialog
+    static std::string selectFolder(
+        const std::string& title = "Select Folder",
+        const std::string& defaultPath = ""
+    );
+
 private:
     static std::string buildFilterString(const std::vector<Filter>& filters);
 };
