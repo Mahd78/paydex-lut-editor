@@ -40,6 +40,7 @@ public:
 
     bool loadEXR(const std::string& path);
     bool loadDDS(const std::string& path);
+    bool createNewLUT(int rows, int cols);
     bool saveDDS(const std::string& path);
     bool saveEXR(const std::string& path);
     void draw();

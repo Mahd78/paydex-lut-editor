@@ -94,6 +94,55 @@ bool LutEditor::loadDDS(const std::string& path)
 }
 
 // ------------------------------------------------------------
+// Create a new LUT with custom dimensions and all RGBA values set to 0
+// ------------------------------------------------------------
+bool LutEditor::createNewLUT(int rows, int cols)
+{
+    if (rows <= 0 || cols <= 0)
+    {
+        LOG_ERROR("Invalid dimensions for new LUT: " + std::to_string(rows) + " x " + std::to_string(cols));
+        return false;
+    }
+
+    // Store old dimensions and grid for undo
+    LUTDimensions oldDims = dimensions;
+    LUTGrid oldGrid = lut;
+
+    // Create new dimensions
+    dimensions.rows = rows;
+    dimensions.cols = cols;
+
+    // Create new grid with all RGBA values set to 0
+    lut.clear();
+    lut.resize(rows);
+    for (int row = 0; row < rows; row++)
+    {
+        lut[row].resize(cols);
+        for (int col = 0; col < cols; col++)
+        {
+            lut[row][col] = LUTEntry{0.0f, 0.0f, 0.0f, 0.0f};
+        }
+    }
+
+    exrLoaded = true;
+    currentExrPath = ""; // No file path for new LUT
+    mappingsLoaded = false;
+    
+    // Record grid resize for undo
+    recordGridResize(oldDims, oldGrid, "Create New LUT " + std::to_string(rows) + "x" + std::to_string(cols));
+    
+    // Load mappings based on current mapping type
+    loadMappingForType(currentMappingType);
+    
+    // Set default export filename
+    exportFilename.fill('\0');
+    strcpy(exportFilename.data(), "new_lut.dds");
+    
+    LOG_INFO("Created new LUT: " + std::to_string(rows) + " x " + std::to_string(cols));
+    return true;
+}
+
+// ------------------------------------------------------------
 // Save LUT as DDS
 // ------------------------------------------------------------
 bool LutEditor::saveDDS(const std::string& path)
@@ -473,6 +522,49 @@ void LutEditor::showOptionsWindow()
         {
             loadDDS(filePath);
         }
+    }
+    
+    ImGui::SameLine();
+    if (ImGui::Button("New LUT"))
+    {
+        // Show a popup dialog to get dimensions for new LUT
+        ImGui::OpenPopup("New LUT Dimensions");
+    }
+    
+    // New LUT dimensions popup
+    if (ImGui::BeginPopupModal("New LUT Dimensions", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        static int newRows = 8;
+        static int newCols = 23;
+        
+        ImGui::Text("Create a new LUT with all RGBA values set to 0");
+        ImGui::Separator();
+        
+        ImGui::SetNextItemWidth(100);
+        ImGui::InputInt("Rows", &newRows, 1, 10);
+        newRows = std::max(1, newRows);
+        
+        ImGui::SetNextItemWidth(100);
+        ImGui::InputInt("Columns", &newCols, 1, 10);
+        newCols = std::max(1, newCols);
+        
+        ImGui::Separator();
+        
+        if (ImGui::Button("Create", ImVec2(120, 0)))
+        {
+            if (createNewLUT(newRows, newCols))
+            {
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120, 0)))
+        {
+            ImGui::CloseCurrentPopup();
+        }
+        
+        ImGui::EndPopup();
     }
     
     ImGui::Separator();
@@ -1293,12 +1385,16 @@ void LutEditor::showPixelGrid()
     }
     
     // Instructions
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Left click + drag: Select rectangle");
+    if (ImGui::CollapsingHeader("Instructions"))
+    {
+	ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Left click + drag: Select rectangle");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl + left click: Toggle individual pixels");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Right click: Paste at position");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl+C: Copy selection");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl+V: Paste at mouse position");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Esc: Clear selection");
+    }
+    
     
     // Add toggle for showing/hiding alpha channel
     static bool showAlpha = false;
@@ -1314,8 +1410,6 @@ void LutEditor::showPixelGrid()
     );
     cellSize = std::max(cellSize, 10.0f);  // Minimum cell size
     cellSize = std::min(cellSize, 70.0f);  // Maximum cell size
-    
-    ImGui::Text("Cell size: %.1f pixels", cellSize);
     
     // Calculate grid size
     ImVec2 gridSize = ImVec2(dimensions.cols * cellSize, dimensions.rows * cellSize);
