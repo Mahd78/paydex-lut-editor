@@ -1438,9 +1438,6 @@ void LutEditor::showPixelGrid()
     ImGui::Text("Visual representation of LUT (%d x %d). Values are clamped to 0-1 for display.", dimensions.rows, dimensions.cols);
     ImGui::Separator();
     
-    // Add debug column toggle
-    ImGui::Checkbox("Show Debug Column", &showDebugColumn);
-    
     // Copy/Paste controls
     
     if (ImGui::Button("Copy") || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C)))
@@ -1482,6 +1479,8 @@ void LutEditor::showPixelGrid()
     // Add toggle for showing/hiding alpha channel
     static bool showAlpha = false;
     ImGui::Checkbox("Show Alpha Channel", &showAlpha);
+    ImGui::SameLine();
+    ImGui::Checkbox("Show Debug Column", &showDebugColumn);
     
     ImGui::Separator();
     
