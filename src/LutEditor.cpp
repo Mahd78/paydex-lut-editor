@@ -1134,6 +1134,113 @@ bool LutEditor::isColorRow(int rowNum) const
 
 
 // ------------------------------------------------------------
+// Helper function to display a single grid cell
+// ------------------------------------------------------------
+void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGrouping)
+{
+    int row = isRowGrouping ? outerIndex : innerIndex;
+    int col = isRowGrouping ? innerIndex : outerIndex;
+    int displayNum = (isRowGrouping ? col : row) + 1; // 1-based indexing for display
+    
+    LUTEntry& entry = lut[row][col];
+    ImGui::PushID(row * dimensions.cols + col);
+
+    // Auto-scroll to snapped pixel if it matches this cell
+    if (hasSnappedPixel && snappedPixel.row == row && snappedPixel.col == col)
+    {
+        ImGui::SetScrollHereY(0.0f); // Center vertically
+        hasSnappedPixel = false; // Reset after scrolling
+    }
+    
+    std::string label;
+    if (isRowGrouping)
+    {
+        label = "Column " + std::to_string(displayNum);
+    }
+    else
+    {
+        label = "Row " + std::to_string(displayNum);
+    }
+    
+    // Add column/row name if we have mappings (only for columns in column grouping mode)
+    if (mappingsLoaded && columnMappings.count(displayNum))
+    {
+        const auto& colMapping = columnMappings.at(displayNum);
+        if (isRowGrouping)
+        {
+            label += ": " + colMapping.name;
+        }
+        else
+        {
+            // For column grouping, we show the column name in the header, not per cell
+        }
+    }
+    
+    // Check if this is a color column and use color picker if appropriate
+    if (mappingsLoaded && columnMappings.count(displayNum) && isColorColumn(displayNum))
+    {
+        const auto& colMapping = columnMappings.at(displayNum);
+        drawColorPickerControlWithUndo(label, entry, colMapping, row, col);
+    }
+    else
+    {
+        ImGui::Text("%s:", label.c_str());
+        
+        // Show column description if available (only for columns)
+        if (mappingsLoaded && columnMappings.count(displayNum) && isRowGrouping)
+        {
+            const auto& colMapping = columnMappings.at(displayNum);
+            if (!colMapping.description.empty())
+            {
+                ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
+            }
+        }
+        
+        // Draw individual channel controls
+        float* values[4] = {&entry.r, &entry.g, &entry.b, &entry.a};
+        const char* channels[4] = {"R", "G", "B", "A"};
+        
+        for (int c = 0; c < 4; c++)
+        {
+            if (mappingsLoaded && columnMappings.count(displayNum))
+            {
+                const auto& colMapping = columnMappings.at(displayNum);
+                if (colMapping.channels.count(channels[c]))
+                {
+                    const auto& chMapping = colMapping.channels.at(channels[c]);
+                    drawChannelControlWithUndo(channels[c], *values[c], chMapping, row, col, c);
+                }
+                else
+                {
+                    float oldValue = *values[c];
+                    if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
+                    {
+                        if (*values[c] != oldValue)
+                        {
+                            setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
+                        }
+                    }
+                }
+            }
+            else
+            {
+                float oldValue = *values[c];
+                if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
+                {
+                    if (*values[c] != oldValue)
+                    {
+                        setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
+                    }
+                }
+            }
+        }
+    }
+    
+    ImGui::Separator();
+    ImGui::PopID();
+}
+
+// ------------------------------------------------------------
 // Show the dynamic LUT grid
 // ------------------------------------------------------------
 void LutEditor::showGrid()
@@ -1152,103 +1259,18 @@ void LutEditor::showGrid()
             int rowNum = row + 1; // 1-based indexing for display
             
             // Row header
-            ImGui::Text("Row %d", rowNum);
-            ImGui::Separator();
-            
-            // Show all columns for this row
-            for (int col = 0; col < dimensions.cols; col++)
-            {
-                int columnNum = col + 1; // 1-based indexing for display
-                LUTEntry& entry = lut[row][col];
-                ImGui::PushID(row * dimensions.cols + col);
-
-                // Auto-scroll to snapped pixel if it matches this row
-                if (hasSnappedPixel && snappedPixel.row == row && snappedPixel.col == col)
+            if (ImGui::CollapsingHeader(("Row " + std::to_string(rowNum)).c_str())) {
+                // Show all columns for this row
+                for (int col = 0; col < dimensions.cols; col++)
                 {
-                    ImGui::SetScrollHereY(0.0f); // Center vertically
-                    hasSnappedPixel = false; // Reset after scrolling
+                    displayGridCell(row, col, true);
                 }
-                
-                std::string columnLabel = "Column " + std::to_string(columnNum);
-                
-                // Add column name if we have mappings
-                if (mappingsLoaded && columnMappings.count(columnNum))
-                {
-                    const auto& colMapping = columnMappings.at(columnNum);
-                    columnLabel += ": " + colMapping.name;
-                }
-                
-                // Check if this is a color column and use color picker if appropriate
-                if (mappingsLoaded && columnMappings.count(columnNum) && isColorColumn(columnNum))
-                {
-                    const auto& colMapping = columnMappings.at(columnNum);
-                    drawColorPickerControlWithUndo(columnLabel, entry, colMapping, row, col);
-                }
-                else
-                {
-                    ImGui::Text("%s:", columnLabel.c_str());
-                    
-                    // Show column description if available
-                    if (mappingsLoaded && columnMappings.count(columnNum))
-                    {
-                        const auto& colMapping = columnMappings.at(columnNum);
-                        if (!colMapping.description.empty())
-                        {
-                            ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
-                        }
-                    }
-                    
-                    // Draw individual channel controls
-                    float* values[4] = {&entry.r, &entry.g, &entry.b, &entry.a};
-                    const char* channels[4] = {"R", "G", "B", "A"};
-                    
-                    for (int c = 0; c < 4; c++)
-                    {
-                        if (mappingsLoaded && columnMappings.count(columnNum))
-                        {
-                            const auto& colMapping = columnMappings.at(columnNum);
-                            if (colMapping.channels.count(channels[c]))
-                            {
-                                const auto& chMapping = colMapping.channels.at(channels[c]);
-                                drawChannelControlWithUndo(channels[c], *values[c], chMapping, row, col, c);
-                            }
-                            else
-                            {
-                                float oldValue = *values[c];
-                                if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
-                                {
-                                    if (*values[c] != oldValue)
-                                    {
-                                        setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
-                                    }
-                                }
-                            }
-                        }
-                        else
-                        {
-                            float oldValue = *values[c];
-                            if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
-                            {
-                                if (*values[c] != oldValue)
-                                {
-                                    setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                ImGui::Separator();
-                ImGui::PopID();
             }
-            
-            ImGui::Spacing();
-            ImGui::Spacing();
         }
     }
     else
     {
-        // Display by columns (original behavior)
+        // Display by columns - each column shows all rows for that column
         for (int col = 0; col < dimensions.cols; col++)
         {
             int columnNum = col + 1; // 1-based indexing for display
@@ -1273,63 +1295,7 @@ void LutEditor::showGrid()
             // Show all rows for this column
             for (int row = 0; row < dimensions.rows; row++)
             {
-                LUTEntry& entry = lut[row][col];
-                ImGui::PushID(row * dimensions.cols + col);
-                
-                std::string rowLabel = "Row " + std::to_string(row + 1);
-                
-                // Check if this is a color column and use color picker if appropriate
-                if (mappingsLoaded && columnMappings.count(columnNum) && isColorColumn(columnNum))
-                {
-                    const auto& colMapping = columnMappings.at(columnNum);
-                    drawColorPickerControlWithUndo(rowLabel, entry, colMapping, row, col);
-                }
-                else
-                {
-                    ImGui::Text("%s:", rowLabel.c_str());
-                    
-                    // Draw individual channel controls
-                    float* values[4] = {&entry.r, &entry.g, &entry.b, &entry.a};
-                    const char* channels[4] = {"R", "G", "B", "A"};
-                    
-                    for (int c = 0; c < 4; c++)
-                    {
-                        if (mappingsLoaded && columnMappings.count(columnNum))
-                        {
-                            const auto& colMapping = columnMappings.at(columnNum);
-                            if (colMapping.channels.count(channels[c]))
-                            {
-                                const auto& chMapping = colMapping.channels.at(channels[c]);
-                                drawChannelControlWithUndo(channels[c], *values[c], chMapping, row, col, c);
-                            }
-                            else
-                            {
-                                float oldValue = *values[c];
-                                if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
-                                {
-                                    if (*values[c] != oldValue)
-                                    {
-                                        setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
-                                    }
-                                }
-                            }
-                        }
-                        else
-                        {
-                            float oldValue = *values[c];
-                            if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
-                            {
-                                if (*values[c] != oldValue)
-                                {
-                                    setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                ImGui::Separator();
-                ImGui::PopID();
+                displayGridCell(col, row, false);
             }
             
             ImGui::Spacing();
@@ -1339,7 +1305,6 @@ void LutEditor::showGrid()
 
     ImGui::EndChild();
 }
-
 // ------------------------------------------------------------
 // Clamp RGBA values to 0-1 range for display
 // ------------------------------------------------------------

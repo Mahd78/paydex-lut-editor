@@ -241,4 +241,6 @@ private:
     void savePresets();
     void showPresetsWindowUI();
     void deletePreset(const std::string& presetName);
+
+    void displayGridCell(int outerIndex, int innerIndex, bool isRowGrouping);
 };
