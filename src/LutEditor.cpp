@@ -696,6 +696,42 @@ void LutEditor::showOptionsWindow()
             bulkConvertToDDS(folderPath);
         }
     }
+
+    // New button for the debug LUT
+    ImGui::Separator();
+    ImGui::Text("Debug Operations:");
+    if (ImGui::Button("Temporarily Replace Current File With Debug LUT"))
+    {
+        ImGui::OpenPopup("ConfirmReplaceDebugLut");
+    }
+
+    // New modal for debug LUT replacement
+    if (ImGui::BeginPopupModal("ConfirmReplaceDebugLut", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove))
+    {
+        ImGui::Text("This functionality lets you easily test models in Blender by replacing the current LUT file on disk with a flamboyant debug LUT.");
+        ImGui::Text("Are you sure you want to replace the file on the disk with a 8 x 23 debug LUT?");
+        ImGui::Text("You will still be editing your current LUT. You will need to make sure to save your current LUT before closing this program or all of your data will be lost.");
+        ImGui::Text("Consider making a backup.");
+        
+        ImGui::Separator();
+
+        if (ImGui::Button("Replace file on disk", ImVec2(200, 0)))
+        {
+            if (replaceFileWithDebugLut())
+            {
+                LOG_INFO("Successfully replaced file with debug LUT.");
+            }
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120, 0)))
+        {
+            ImGui::CloseCurrentPopup();
+        }
+        
+        ImGui::EndPopup();
+    }
     
     ImGui::Separator();
     
@@ -2864,6 +2900,39 @@ bool LutEditor::bulkConvertToDDS(const std::string& folderPath)
     catch (const std::exception& e)
     {
         LOG_ERROR("Bulk conversion failed: " + std::string(e.what()));
+        return false;
+    }
+}
+
+// ------------------------------------------------------------
+// Temporary debug LUT functionality
+// ------------------------------------------------------------
+bool LutEditor::replaceFileWithDebugLut()
+{
+    if (currentExrPath.empty())
+    {
+        LOG_WARNING("No file is currently loaded. Cannot replace the file on the filesystem.");
+        return false;
+    }
+
+    std::filesystem::path source_file = std::filesystem::path(getExecutableDir()) / "debugshine.exr";
+    std::filesystem::path destination_file = currentExrPath;
+
+    if (!std::filesystem::exists(source_file))
+    {
+        LOG_ERROR("Source file does not exist: " + source_file.string());
+        return false;
+    }
+
+    try
+    {
+        std::filesystem::copy(source_file, destination_file, std::filesystem::copy_options::overwrite_existing);
+        LOG_INFO("Successfully replaced file with debug LUT: " + destination_file.string());
+        return true;
+    }
+    catch (const std::filesystem::filesystem_error& e)
+    {
+        LOG_ERROR("Failed to copy file: " + std::string(e.what()));
         return false;
     }
 }

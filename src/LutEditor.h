@@ -55,6 +55,9 @@ public:
     bool bulkConvertToEXR(const std::string& folderPath);
     bool bulkConvertToDDS(const std::string& folderPath);
 
+    // New function to replace the current file with a debug LUT
+    bool replaceFileWithDebugLut();
+
 private:
     LUTGrid lut;
     LUTDimensions dimensions;
