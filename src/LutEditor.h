@@ -59,6 +59,9 @@ public:
     // New function to replace the current file with a debug LUT
     bool replaceFileWithDebugLut();
 
+    // Helper to get exe location
+    std::string getExecutableDir();
+
 private:
     LUTGrid lut;
     LUTDimensions dimensions;
@@ -207,9 +210,6 @@ private:
     
     // UI for undo/redo
     void showUndoRedoControls();
-
-    // Helper to get exe location
-    std::string getExecutableDir();
 
     // Row preset system
     struct RowPreset

@@ -121,6 +121,13 @@ int main(int argc, char* argv[])
         }
         LOG_INFO("LUT Editor initialized successfully");
 
+        // Set ini file path to executable directory to ensure consistent location
+        // regardless of how the program is launched (e.g., via command line)
+        std::string exeDir = editor.getExecutableDir();
+        std::string iniFilePath = exeDir + "/imgui.ini";
+        io.IniFilename = strdup(iniFilePath.c_str());
+        LOG_INFO("ImGui ini file set to: " + iniFilePath);
+
         // -----------------------------
         // Main loop
         // -----------------------------
@@ -236,6 +243,14 @@ int main(int argc, char* argv[])
         LOG_INFO("Cleaning up");
         ImGui_ImplOpenGL3_Shutdown();
         ImGui_ImplSDL2_Shutdown();
+        
+        // Free the memory allocated for the ini filename
+        if (io.IniFilename != nullptr)
+        {
+            free((void*)io.IniFilename);
+            io.IniFilename = nullptr;
+        }
+        
         ImGui::DestroyContext();
 
         SDL_GL_DeleteContext(gl_context);
