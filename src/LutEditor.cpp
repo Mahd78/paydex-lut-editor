@@ -1258,6 +1258,12 @@ void LutEditor::showGrid()
         {
             int rowNum = row + 1; // 1-based indexing for display
             
+            // Auto-scroll to snapped pixel if it matches this cell
+            if (hasSnappedPixel && snappedPixel.row == row)
+            {
+                ImGui::SetNextItemOpen(true, ImGuiCond_Always); // Open the header
+            }
+
             // Row header
             if (ImGui::CollapsingHeader(("Row " + std::to_string(rowNum)).c_str())) {
                 // Show all columns for this row
@@ -1285,6 +1291,12 @@ void LutEditor::showGrid()
             else
             {
                 headerLabel = "Column " + std::to_string(columnNum);
+            }
+
+            // Auto-scroll to snapped pixel if it matches this cell
+            if (hasSnappedPixel && snappedPixel.col == col)
+            {
+                ImGui::SetNextItemOpen(true, ImGuiCond_Always); // Open the header
             }
             
             if (ImGui::CollapsingHeader(headerLabel.c_str()))
