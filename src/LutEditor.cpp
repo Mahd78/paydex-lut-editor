@@ -1275,31 +1275,41 @@ void LutEditor::showGrid()
         {
             int columnNum = col + 1; // 1-based indexing for display
             
-            // Column header
+            // Column header with collapsible header
+            std::string headerLabel;
             if (mappingsLoaded && columnMappings.count(columnNum))
             {
                 const auto& colMapping = columnMappings.at(columnNum);
-                ImGui::Text("Column %d: %s", columnNum, colMapping.name.c_str());
-                if (!colMapping.description.empty())
-                {
-                    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
-                }
+                headerLabel = "Column " + std::to_string(columnNum) + ": " + colMapping.name;
             }
             else
             {
-                ImGui::Text("Column %d", columnNum);
+                headerLabel = "Column " + std::to_string(columnNum);
             }
             
-            ImGui::Separator();
-            
-            // Show all rows for this column
-            for (int row = 0; row < dimensions.rows; row++)
+            if (ImGui::CollapsingHeader(headerLabel.c_str()))
             {
-                displayGridCell(col, row, false);
+                // Show column description if available
+                if (mappingsLoaded && columnMappings.count(columnNum))
+                {
+                    const auto& colMapping = columnMappings.at(columnNum);
+                    if (!colMapping.description.empty())
+                    {
+                        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
+                    }
+                }
+                
+                ImGui::Separator();
+                
+                // Show all rows for this column
+                for (int row = 0; row < dimensions.rows; row++)
+                {
+                    displayGridCell(col, row, false);
+                }
+                
+                ImGui::Spacing();
+                ImGui::Spacing();
             }
-            
-            ImGui::Spacing();
-            ImGui::Spacing();
         }
     }
 
