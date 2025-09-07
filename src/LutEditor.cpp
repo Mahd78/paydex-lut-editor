@@ -1140,7 +1140,7 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
 {
     int row = isRowGrouping ? outerIndex : innerIndex;
     int col = isRowGrouping ? innerIndex : outerIndex;
-    int displayNum = col + 1;
+    int colDisplayNum = col + 1;
     
     LUTEntry& entry = lut[row][col];
     ImGui::PushID(row * dimensions.cols + col);
@@ -1155,17 +1155,17 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
     std::string label;
     if (isRowGrouping)
     {
-        label = "Column " + std::to_string(displayNum);
+        label = "Column " + std::to_string(colDisplayNum);
     }
     else
     {
-        label = "Row " + std::to_string(displayNum);
+        label = "Row " + std::to_string(row + 1);
     }
     
     // Add column/row name if we have mappings (only for columns in column grouping mode)
-    if (mappingsLoaded && columnMappings.count(displayNum))
+    if (mappingsLoaded && columnMappings.count(colDisplayNum))
     {
-        const auto& colMapping = columnMappings.at(displayNum);
+        const auto& colMapping = columnMappings.at(colDisplayNum);
         if (isRowGrouping)
         {
             label += ": " + colMapping.name;
@@ -1177,9 +1177,9 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
     }
     
     // Check if this is a color column and use color picker if appropriate
-    if (mappingsLoaded && columnMappings.count(displayNum) && isColorColumn(displayNum))
+    if (mappingsLoaded && columnMappings.count(colDisplayNum) && isColorColumn(colDisplayNum))
     {
-        const auto& colMapping = columnMappings.at(displayNum);
+        const auto& colMapping = columnMappings.at(colDisplayNum);
         drawColorPickerControlWithUndo(label, entry, colMapping, row, col);
     }
     else
@@ -1187,9 +1187,9 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
         ImGui::Text("%s:", label.c_str());
         
         // Show column description if available (only for columns)
-        if (mappingsLoaded && columnMappings.count(displayNum) && isRowGrouping)
+        if (mappingsLoaded && columnMappings.count(colDisplayNum) && isRowGrouping)
         {
-            const auto& colMapping = columnMappings.at(displayNum);
+            const auto& colMapping = columnMappings.at(colDisplayNum);
             if (!colMapping.description.empty())
             {
                 ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
@@ -1202,9 +1202,9 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
         
         for (int c = 0; c < 4; c++)
         {
-            if (mappingsLoaded && columnMappings.count(displayNum))
+            if (mappingsLoaded && columnMappings.count(colDisplayNum))
             {
-                const auto& colMapping = columnMappings.at(displayNum);
+                const auto& colMapping = columnMappings.at(colDisplayNum);
                 if (colMapping.channels.count(channels[c]))
                 {
                     const auto& chMapping = colMapping.channels.at(channels[c]);
