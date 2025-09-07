@@ -1140,7 +1140,7 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
 {
     int row = isRowGrouping ? outerIndex : innerIndex;
     int col = isRowGrouping ? innerIndex : outerIndex;
-    int displayNum = (isRowGrouping ? col : row) + 1; // 1-based indexing for display
+    int displayNum = col + 1;
     
     LUTEntry& entry = lut[row][col];
     ImGui::PushID(row * dimensions.cols + col);
