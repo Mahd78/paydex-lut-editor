@@ -97,8 +97,8 @@ Thumbs.db
 imgui.ini
 
 # DDS and EXR test files (if they are generated/temporary)
-*.dds
-*.exr
+# *.dds
+# *.exr
 
 # Backup files
 *.bak
