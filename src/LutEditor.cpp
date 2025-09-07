@@ -14,6 +14,7 @@
 #include <sstream>
 #include <limits>
 #include <algorithm>
+#include <filesystem>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -45,6 +46,9 @@ LutEditor::LutEditor()
     
     // Load presets on startup
     loadPresets();
+
+    // Load debug data on startup
+    loadDebugShineData();
 }
 
 // ------------------------------------------------------------
@@ -330,6 +334,51 @@ void LutEditor::loadMappings(const std::string& jsonPath)
     {
         LOG_ERROR("Failed to parse mappings: " + std::string(e.what()));
         mappingsLoaded = false;
+    }
+}
+
+// ------------------------------------------------------------
+// Load debug shine data from JSON
+// ------------------------------------------------------------
+void LutEditor::loadDebugShineData()
+{
+    std::string debugShinePath = getExecutableDir() + "/debugshine.json";
+    std::ifstream file(debugShinePath);
+
+    if (!file.is_open())
+    {
+        LOG_WARNING("Could not open debugshine.json file: " + debugShinePath);
+        return;
+    }
+
+    try
+    {
+        nlohmann::json j;
+        file >> j;
+
+        debugColumn.clear();
+
+        if (j.is_array())
+        {
+            for (const auto& entryJson : j)
+            {
+                if (entryJson.contains("r") && entryJson.contains("g") && entryJson.contains("b") && entryJson.contains("a"))
+                {
+                    LUTEntry entry;
+                    entry.r = entryJson.at("r").get<float>();
+                    entry.g = entryJson.at("g").get<float>();
+                    entry.b = entryJson.at("b").get<float>();
+                    entry.a = entryJson.at("a").get<float>();
+                    debugColumn.push_back(entry);
+                }
+            }
+            LOG_INFO("Loaded " + std::to_string(debugColumn.size()) + " entries from debugshine.json");
+        }
+    }
+    catch (std::exception& e)
+    {
+        LOG_ERROR("Failed to parse debugshine.json: " + std::string(e.what()));
+        debugColumn.clear();
     }
 }
 
@@ -796,7 +845,7 @@ bool LutEditor::drawChannelControlWithUndo(const std::string& label, float& valu
                     float newValue = std::stof(key);
                     if (newValue != oldValue)
                     {
-                        setPixelChannel(row, col, channel, newValue, "Change " + label);
+                        setPixelChannel(row, col, newValue, channel, "Change " + label);
                         changed = true;
                     }
                 }
@@ -1389,6 +1438,9 @@ void LutEditor::showPixelGrid()
     ImGui::Text("Visual representation of LUT (%d x %d). Values are clamped to 0-1 for display.", dimensions.rows, dimensions.cols);
     ImGui::Separator();
     
+    // Add debug column toggle
+    ImGui::Checkbox("Show Debug Column", &showDebugColumn);
+    
     // Copy/Paste controls
     
     if (ImGui::Button("Copy") || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C)))
@@ -1435,15 +1487,16 @@ void LutEditor::showPixelGrid()
     
     // Calculate cell size based on window size
     ImVec2 windowSize = ImGui::GetContentRegionAvail();
+    int totalCols = dimensions.cols + (showDebugColumn ? 1 : 0);
     float cellSize = std::min(
-        (windowSize.x - 20) / dimensions.cols,  // Leave some margin
+        (windowSize.x - 20) / totalCols,  // Leave some margin
         (windowSize.y - 60) / dimensions.rows   // Leave space for controls
     );
     cellSize = std::max(cellSize, 10.0f);  // Minimum cell size
     cellSize = std::min(cellSize, 70.0f);  // Maximum cell size
     
     // Calculate grid size
-    ImVec2 gridSize = ImVec2(dimensions.cols * cellSize, dimensions.rows * cellSize);
+    ImVec2 gridSize = ImVec2(totalCols * cellSize + (showDebugColumn ? 10.0f : 0.0f), dimensions.rows * cellSize);
     
     // Create an invisible button that covers the entire grid area to capture mouse input
     ImVec2 canvasPos = ImGui::GetCursorScreenPos();
@@ -1454,8 +1507,8 @@ void LutEditor::showPixelGrid()
     
     // Get draw list for rendering
     ImDrawList* drawList = ImGui::GetWindowDrawList();
-    
-    // Handle mouse input for selection - only when hovering over the grid
+
+    // Handle mouse input for selection - only when hovering over the main grid
     static bool isDragging = false;
     static PixelPosition dragStart;
     
@@ -1468,7 +1521,10 @@ void LutEditor::showPixelGrid()
         
         // Convert mouse position to grid coordinates
         int mouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
-        int mouseCol = (int)((mousePos.x - canvasPos.x) / cellSize);
+        
+        // Adjust for debug column if present
+        float offsetX = showDebugColumn ? cellSize + 10.0f : 0.0f;
+        int mouseCol = (int)((mousePos.x - canvasPos.x - offsetX) / cellSize);
         
         LOG_INFO("Mouse position: (" + std::to_string(mouseRow) + ", " + std::to_string(mouseCol) + ")");
         
@@ -1486,6 +1542,32 @@ void LutEditor::showPixelGrid()
     }
     
     // Draw the pixel grid
+    float gridXOffset = 0.0f;
+    if (showDebugColumn && !debugColumn.empty())
+    {
+        // Draw the debug column first
+        ImGui::Text("Debug");
+        ImGui::Spacing(); // Add spacing for visual separation
+        
+        int numDebugRows = std::min(dimensions.rows, (int)debugColumn.size());
+        numDebugRows = std::min(numDebugRows, 8); // Max 8 rows as per request
+        
+        for (int row = 0; row < numDebugRows; row++)
+        {
+            const LUTEntry& entry = debugColumn[row];
+            ImVec4 color = clampToDisplayColor(entry);
+            
+            ImVec2 cellPos = ImVec2(canvasPos.x, canvasPos.y + row * cellSize);
+            ImVec2 cellEnd = ImVec2(cellPos.x + cellSize, cellPos.y + cellSize);
+            
+            ImU32 cellColor = ImGui::ColorConvertFloat4ToU32(ImVec4(color.x, color.y, color.z, 1.0f));
+            drawList->AddRectFilled(cellPos, cellEnd, cellColor);
+            drawList->AddRect(cellPos, cellEnd, IM_COL32(128, 128, 128, 255));
+        }
+        
+        gridXOffset = cellSize + 10.0f; // Offset the main grid by one column width plus a small margin
+    }
+    
     for (int row = 0; row < dimensions.rows; row++)
     {
         for (int col = 0; col < dimensions.cols; col++)
@@ -1495,7 +1577,7 @@ void LutEditor::showPixelGrid()
             
             // Calculate cell position
             ImVec2 cellPos = ImVec2(
-                canvasPos.x + col * cellSize,
+                canvasPos.x + col * cellSize + gridXOffset,
                 canvasPos.y + row * cellSize
             );
             
@@ -1547,7 +1629,8 @@ void LutEditor::showPixelGrid()
         
         // Convert mouse position to grid coordinates
         int mouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
-        int mouseCol = (int)((mousePos.x - canvasPos.x) / cellSize);
+        float offsetX = showDebugColumn ? cellSize + 10.0f : 0.0f;
+        int mouseCol = (int)((mousePos.x - canvasPos.x - offsetX) / cellSize);
         
         // Ensure we're within grid bounds
         if (mouseRow >= 0 && mouseRow < dimensions.rows && 
@@ -1640,8 +1723,9 @@ void LutEditor::showPixelGrid()
         if (isDragging && ImGui::IsMouseDragging(ImGuiMouseButton_Left))
         {
             // Convert mouse position to grid coordinates
+            float offsetX = showDebugColumn ? cellSize + 10.0f : 0.0f;
             int dragMouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
-            int dragMouseCol = (int)((mousePos.x - canvasPos.x) / cellSize);
+            int dragMouseCol = (int)((mousePos.x - canvasPos.x - offsetX) / cellSize);
             
             // Clamp to grid bounds
             dragMouseRow = std::max(0, std::min(dragMouseRow, dimensions.rows - 1));
@@ -1884,6 +1968,7 @@ void LutEditor::drawSelectionOverlay(ImDrawList* drawList, ImVec2 canvasPos, flo
     if (!selection.hasSelection) return;
     
     std::vector<PixelPosition> selectedPixels = selection.getAllPixels();
+    float gridXOffset = showDebugColumn ? cellSize + 10.0f : 0.0f;
     
     for (size_t i = 0; i < selectedPixels.size(); i++)
     {
@@ -1892,13 +1977,13 @@ void LutEditor::drawSelectionOverlay(ImDrawList* drawList, ImVec2 canvasPos, flo
             pixel.col >= 0 && pixel.col < dimensions.cols)
         {
             ImVec2 cellPos = ImVec2(
-                canvasPos.x + pixel.col * cellSize,
+                canvasPos.x + pixel.col * cellSize + gridXOffset,
                 canvasPos.y + pixel.row * cellSize
             );
             
             ImVec2 cellEnd = ImVec2(
-                cellPos.x + cellSize,
-                cellPos.y + cellSize
+                cellPos.x + cellSize + gridXOffset,
+                canvasPos.y + pixel.row * cellSize + cellSize
             );
             
             // Draw selection border (thick yellow border)

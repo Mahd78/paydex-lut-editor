@@ -11,6 +11,7 @@
 #include <ctime>
 #include <unordered_map>
 #include <ctime>
+#include <optional>
 
 // Forward declaration for ImGui types
 struct ImVec4;
@@ -64,7 +65,8 @@ private:
 
     // Mapping data
     std::map<int, ColumnMapping> columnMappings;
-
+    std::vector<LUTEntry> debugColumn;
+    
     // Selection and clipboard system
     struct PixelPosition
     {
@@ -99,6 +101,7 @@ private:
 
     // Load per-channel, per-pixel mappings
     void loadMappings(const std::string& jsonPath);
+    void loadDebugShineData();
 
     // UI helpers
     void showGrid();
@@ -136,6 +139,7 @@ private:
     bool showOptionsWindowFlag = true;    // Show options window by default
     bool groupByRows = true;  // Toggle between row and column grouping
     MappingType currentMappingType = MappingType::Material;  // Default to Material
+    bool showDebugColumn = false; // New member for debug column toggle
     
     // Export filename
     std::array<char, 256> exportFilename;
