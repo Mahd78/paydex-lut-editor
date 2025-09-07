@@ -508,19 +508,9 @@ void LutEditor::showControls()
     // Basic file info
     if (exrLoaded)
     {
-        ImGui::Text("Current File: %s", currentExrPath.c_str());
-        ImGui::Text("Dimensions: %d x %d", dimensions.rows, dimensions.cols);
-        if (mappingsLoaded)
-        {
-            ImGui::Text("Mappings: Loaded (%zu columns)", columnMappings.size());
-        }
-        else
-        {
-            ImGui::TextColored(ImVec4(1,0,0,1), "Mappings: Not loaded");
-        }
         
         // Show quick save shortcut info
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Press Ctrl+S to quick save");
+        
     }
     else
     {
@@ -625,7 +615,7 @@ void LutEditor::showOptionsWindow()
         
         ImGui::Text("Mapping Type:");
         ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Select the type of LUT mapping to use");
-        const char* mappingTypeNames[] = {"Material", "Cape", "Pattern", "Unknown"};
+        const char* mappingTypeNames[] = {"Material", "Secondary Cape", "Pattern", "Unknown"};
         int currentMappingIndex = static_cast<int>(currentMappingType);
         
         if (ImGui::Combo("##MappingType", &currentMappingIndex, mappingTypeNames, 4))
@@ -650,6 +640,7 @@ void LutEditor::showOptionsWindow()
         // Export section
         ImGui::Text("Export:");
         ImGui::Text("Filename: %s", exportFilename.data());
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Press Ctrl+S to quick save");
         
 
         if (ImGui::Button("Save as EXR"))

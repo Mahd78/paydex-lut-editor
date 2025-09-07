@@ -14,7 +14,7 @@
       "name": "Bumpmap Texture",
       "description": "Changes how the texture looks.",
       "channels": {
-        "R": {"type": "dropdown", "options": {"0": "0", "1": "1", "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "7", "8": "8", "9": "9", "10": "10", "11": "11", "12": "12", "13": "13", "14": "14", "15": "15", "16": "16", "17": "17", "18": "18", "19": "19", "20": "20", "21": "21", "22": "22", "23": "23", "24": "24", "25": "25"}, "description": "Texture type (0-25)"},
+        "R": {"type": "dropdown", "options": {"0": "Flat (dry grime)", "1": "Flat (wet grime)", "2": "Damascus", "3": "Suede (dry grime)", "4": "Suede (wet grime)", "5": "Wall (Bullet Holes)", "6": "Denim", "7": "Corduroy", "8": "Waffle", "9": "Wall (Plaster)", "10": "Wall (Concrete)", "11": "Raincoat", "12": "Wool (Knitted)", "13": "Wool (Woven)", "14": "Scrap Metal", "15": "Leather (Worn)", "16": "Linen", "17": "Linen (Worn)", "18": "Nylon", "19": "Leather (wet grime)", "20": "Leather (dry grime)", "21": "Boulder", "22": "Circuitboard", "23": "Dimpled (Square)", "24": "Vinyl", "25": "Circuitboard (Light)"}, "description": "Texture type"},
         "G": {"type": "dropdown", "options": {"0": "Disabled", "1": "Enabled (activate column 23)"}, "description": "Must set to 1 and activate 23rd column"},
         "B": {"type": "disabled", "description": "Changes nothing"},
         "A": {"type": "disabled", "description": "Changes nothing"}
