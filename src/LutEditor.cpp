@@ -836,7 +836,7 @@ bool LutEditor::drawChannelControlWithUndo(const std::string& label, float& valu
                     float newValue = std::stof(key);
                     if (newValue != oldValue)
                     {
-                        setPixelChannel(row, col, newValue, channel, "Change " + label);
+                        setPixelChannel(row, col, channel, newValue, "Change " + label);
                         changed = true;
                     }
                 }
