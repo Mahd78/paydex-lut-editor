@@ -1518,11 +1518,9 @@ void LutEditor::showPixelGrid()
         
         ImVec2 mousePos = ImGui::GetMousePos();
         
-        // Convert mouse position to grid coordinates
-        int mouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
-        
-        // Adjust for debug column if present
+        // Convert mouse position to grid coordinates, adjusting for the debug column
         float offsetX = showDebugColumn ? cellSize + 10.0f : 0.0f;
+        int mouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
         int mouseCol = (int)((mousePos.x - canvasPos.x - offsetX) / cellSize);
         
         LOG_INFO("Mouse position: (" + std::to_string(mouseRow) + ", " + std::to_string(mouseCol) + ")");
@@ -1626,9 +1624,9 @@ void LutEditor::showPixelGrid()
     {
         ImVec2 mousePos = ImGui::GetMousePos();
         
-        // Convert mouse position to grid coordinates
-        int mouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
+        // Convert mouse position to grid coordinates, adjusting for the debug column
         float offsetX = showDebugColumn ? cellSize + 10.0f : 0.0f;
+        int mouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
         int mouseCol = (int)((mousePos.x - canvasPos.x - offsetX) / cellSize);
         
         // Ensure we're within grid bounds
@@ -1721,7 +1719,7 @@ void LutEditor::showPixelGrid()
         // Handle drag selection
         if (isDragging && ImGui::IsMouseDragging(ImGuiMouseButton_Left))
         {
-            // Convert mouse position to grid coordinates
+            // Convert mouse position to grid coordinates, adjusting for the debug column
             float offsetX = showDebugColumn ? cellSize + 10.0f : 0.0f;
             int dragMouseRow = (int)((mousePos.y - canvasPos.y) / cellSize);
             int dragMouseCol = (int)((mousePos.x - canvasPos.x - offsetX) / cellSize);
@@ -1981,8 +1979,8 @@ void LutEditor::drawSelectionOverlay(ImDrawList* drawList, ImVec2 canvasPos, flo
             );
             
             ImVec2 cellEnd = ImVec2(
-                cellPos.x + cellSize + gridXOffset,
-                canvasPos.y + pixel.row * cellSize + cellSize
+                cellPos.x + cellSize,
+                cellPos.y + cellSize
             );
             
             // Draw selection border (thick yellow border)
