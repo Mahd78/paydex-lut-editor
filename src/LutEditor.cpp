@@ -696,6 +696,19 @@ void LutEditor::showOptionsWindow()
             {
                 defaultName = "output.dds";
             }
+            else
+            {
+                // Change extension to .dds if it's not already
+                size_t lastDot = defaultName.find_last_of('.');
+                if (lastDot != std::string::npos)
+                {
+                    defaultName = defaultName.substr(0, lastDot) + ".dds";
+                }
+                else
+                {
+                    defaultName += ".dds";
+                }
+            }
             
             std::string filePath = FileDialog::saveFile("Save DDS File", filters, "", defaultName);
             if (!filePath.empty())
