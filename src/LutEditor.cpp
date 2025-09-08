@@ -884,6 +884,7 @@ bool LutEditor::drawChannelControlWithUndo(const std::string& label, float& valu
         static std::map<std::string, float> originalValues;
         static std::map<std::string, bool> editingStates;
         static std::map<std::string, bool> wasActiveLastFrame;
+        static std::map<std::string, char[32]> textBuffers;
         
         // Store the original value BEFORE drawing the slider if we're not already editing
         bool wasActiveBefore = wasActiveLastFrame[sliderKey];
@@ -912,10 +913,10 @@ bool LutEditor::drawChannelControlWithUndo(const std::string& label, float& valu
         
         // Create text input for manual value entry
         std::string inputLabel = "##input_" + sliderKey;
-        static std::map<std::string, char[32]> textBuffers;
         
-        // Initialize text buffer if it doesn't exist or update it when slider changes (but not when slider is being actively dragged)
-        if (textBuffers.find(sliderKey) == textBuffers.end() || (!sliderActive && sliderChanged))
+        // UNCONDITIONAL UPDATE: Always update the text buffer with the slider's value
+        // to ensure it reflects the current state, whether dragging or not.
+        if (sliderChanged || textBuffers.find(sliderKey) == textBuffers.end())
         {
             snprintf(textBuffers[sliderKey], sizeof(textBuffers[sliderKey]), "%.3f", value);
         }
