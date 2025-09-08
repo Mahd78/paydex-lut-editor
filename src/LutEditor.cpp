@@ -780,12 +780,18 @@ void LutEditor::showOptionsWindow()
     
     if (exrLoaded)
     {
-        ImGui::Checkbox("Show Pixel Grid", &showPixelGridWindow);
+        if (ImGui::Button("Toggle Pixel Grid Window"))
+        {
+            showPixelGridWindow = !showPixelGridWindow;
+        }
         ImGui::SameLine();
         ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Visual representation of the LUT");
     }
     
-    ImGui::Checkbox("Show Row Presets", &showPresetsWindow);
+    if (ImGui::Button("Toggle Row Presets Window"))
+    {
+        showPresetsWindow = !showPresetsWindow;
+    }
     ImGui::SameLine();
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Manage and apply row presets");
     
