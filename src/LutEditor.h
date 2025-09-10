@@ -12,6 +12,8 @@
 #include <unordered_map>
 #include <ctime>
 #include <optional>
+#include <vector>
+#include <algorithm>
 
 // Forward declaration for ImGui types
 struct ImVec4;

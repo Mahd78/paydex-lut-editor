@@ -2835,36 +2835,44 @@ void LutEditor::showPresetsWindowUI()
         return;
 
     ImGui::Begin("Row Presets", &showPresetsWindow);
-    
+
     ImGui::Text("Row Preset Management");
     ImGui::Separator();
-    
+
     // Save current row as preset
     ImGui::Text("Save Current Row as Preset:");
     static int saveRowNum = 1;
     ImGui::SetNextItemWidth(100);
     ImGui::InputInt("Row##SaveRow", &saveRowNum, 1, 1);
     saveRowNum = std::max(1, std::min(saveRowNum, dimensions.rows));
-    
+
     ImGui::InputText("Preset Name##NewPreset", newPresetName.data(), newPresetName.size());
-    
+
     if (ImGui::Button("Save Preset") && strlen(newPresetName.data()) > 0)
     {
         saveRowAsPreset(saveRowNum - 1); // Convert to 0-based index
     }
-    
+
     ImGui::Separator();
-    
+
     // Apply preset to row
     ImGui::Text("Apply Preset to Row:");
     static int applyRowNum = 1;
     ImGui::SetNextItemWidth(100);
     ImGui::InputInt("Row##ApplyRow", &applyRowNum, 1, 1);
     applyRowNum = std::max(1, std::min(applyRowNum, dimensions.rows));
-    
+
+    // Get preset names and sort them alphabetically for display
+    std::vector<std::string> sortedPresetNames;
+    for (const auto& pair : rowPresets)
+    {
+        sortedPresetNames.push_back(pair.first);
+    }
+    std::sort(sortedPresetNames.begin(), sortedPresetNames.end());
+
     if (ImGui::BeginCombo("Select Preset##PresetCombo", selectedPreset.empty() ? "Select a preset..." : selectedPreset.c_str()))
     {
-        for (const auto& [presetName, preset] : rowPresets)
+        for (const auto& presetName : sortedPresetNames)
         {
             bool isSelected = (selectedPreset == presetName);
             if (ImGui::Selectable(presetName.c_str(), isSelected))
@@ -2876,44 +2884,45 @@ void LutEditor::showPresetsWindowUI()
         }
         ImGui::EndCombo();
     }
-    
+
     if (ImGui::Button("Apply Preset") && !selectedPreset.empty())
     {
         applyPresetToRow(applyRowNum - 1, selectedPreset); // Convert to 0-based index
     }
-    
+
     ImGui::Separator();
-    
+
     // List of existing presets
     ImGui::Text("Existing Presets (%zu):", rowPresets.size());
-    
+
     if (rowPresets.empty())
     {
         ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "No presets saved yet");
     }
     else
     {
-        for (const auto& [presetName, preset] : rowPresets)
+        for (const auto& presetName : sortedPresetNames)
         {
             ImGui::PushID(presetName.c_str());
-            
+            const auto& preset = rowPresets.at(presetName); // Use the sorted name to get the data
+
             ImGui::Text("%s", presetName.c_str());
             if (!preset.timestamp.empty())
             {
                 ImGui::SameLine();
                 ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "(%s)", preset.timestamp.c_str());
             }
-            
+
             ImGui::SameLine();
             if (ImGui::SmallButton("Delete"))
             {
                 deletePreset(presetName);
             }
-            
+
             ImGui::PopID();
         }
     }
-    
+
     ImGui::End();
 }
 
