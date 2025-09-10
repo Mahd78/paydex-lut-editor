@@ -3017,24 +3017,76 @@ bool LutEditor::replaceFileWithDebugLut()
         return false;
     }
 
-    std::filesystem::path source_file = std::filesystem::path(getExecutableDir()) / "debugshine.exr";
-    std::filesystem::path destination_file = currentExrPath;
-
-    if (!std::filesystem::exists(source_file))
+    // Path to the debugshine.exr file
+    std::string debugExrPath = getExecutableDir() + "/debugshine.exr";
+    if (!std::filesystem::exists(debugExrPath))
     {
-        LOG_ERROR("Source file does not exist: " + source_file.string());
+        LOG_ERROR("Debug LUT file not found at: " + debugExrPath);
         return false;
     }
 
-    try
+    // Load the full debug LUT from the EXR file
+    LUTGrid debugLut;
+    LUTDimensions debugDims;
+    if (!ExrLoader::load(debugExrPath, debugLut, debugDims))
     {
-        std::filesystem::copy(source_file, destination_file, std::filesystem::copy_options::overwrite_existing);
-        LOG_INFO("Successfully replaced file with debug LUT: " + destination_file.string());
-        return true;
-    }
-    catch (const std::filesystem::filesystem_error& e)
-    {
-        LOG_ERROR("Failed to copy file: " + std::string(e.what()));
+        LOG_ERROR("Failed to load debug LUT from: " + debugExrPath);
         return false;
     }
+
+    // Create a new temporary LUT grid with the dimensions of the current LUT
+    LUTGrid tempLut;
+    tempLut.resize(dimensions.rows);
+    for (int row = 0; row < dimensions.rows; row++)
+    {
+        tempLut[row].resize(dimensions.cols, LUTEntry{0.0f, 0.0f, 0.0f, 0.0f});
+    }
+
+    // Copy and truncate the debug data to the temporary LUT
+    for (int row = 0; row < dimensions.rows; row++)
+    {
+        for (int col = 0; col < dimensions.cols; col++)
+        {
+            if (row < debugDims.rows && col < debugDims.cols)
+            {
+                tempLut[row][col] = debugLut[row][col];
+            }
+        }
+    }
+    
+    // Determine the save format from the current file's extension
+    size_t lastDot = currentExrPath.find_last_of('.');
+    if (lastDot == std::string::npos)
+    {
+        LOG_ERROR("Original file has no extension, cannot determine save format");
+        return false;
+    }
+    
+    std::string extension = currentExrPath.substr(lastDot + 1);
+    std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
+    
+    bool success = false;
+    if (extension == "exr")
+    {
+        success = ExrWriter::save(currentExrPath, tempLut, dimensions);
+    }
+    else if (extension == "dds")
+    {
+        success = DdsWriter::save(currentExrPath, tempLut, dimensions);
+    }
+    else
+    {
+        LOG_ERROR("Unsupported file extension for saving debug LUT: " + extension);
+        return false;
+    }
+
+    if (success)
+    {
+        LOG_INFO("Successfully replaced file with debug LUT: " + currentExrPath);
+    }
+    else
+    {
+        LOG_ERROR("Failed to replace file with debug LUT: " + currentExrPath);
+    }
+    return success;
 }
