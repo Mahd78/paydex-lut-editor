@@ -14,7 +14,8 @@ A modding tool for Helldivers 2 that allows you to edit Look-Up Tables (LUTs) to
 * **Bulk Conversion**: Convert all `.exr` files in a folder to `.dds` or vice versa.
 * **Visual Aid**: The separate Pixel Grid window gives a visual representation of the LUT and allows for rectangular/individual pixel selection with copy/paste functionality.
 * **Row Presets**: Save and apply row data across different LUTs.
-* **Themed Mappings**: The tool supports the three most common mapping types, including `Material`, `Secondary Cape`, and `Pattern`. (We need more research on this. Got info? Let us know!)
+* **Mappings**: The tool supports the three most common LUT types, including `Material`, `Secondary Cape`, and `Pattern`. (We need more research on these mappings. Got info? Let us know!)
+* **Debug LUT**: You can use the debug LUT when externally editing via Blender in order to apply a bunch of rainbow vomit to your model to determine where each LUT row will apply.
 
 ---
 
@@ -49,7 +50,8 @@ This project uses **CMake** for its build system.
     ```bash
     cmake --build build
     ```
-This will create the executable `paydex-lut-editor` in your `build` directory.
+    This will create the executable `paydex-lut-editor` in your `build` directory.
+5.  Add the files "debugshine.exr", "debugshine.json", and the three "mappings_YxZ.json" files to the build directory.
 
 ---
 
@@ -57,3 +59,6 @@ This will create the executable `paydex-lut-editor` in your `build` directory.
 
 ### Command Line
 You can launch the application by providing an optional path to an `.exr` file as a command-line argument to automatically load it. This means you can use Blender's "Open in External Editor" feature for LUTs.
+
+### Edit Mappings
+The text that shows up in the editor is controlled by JSON mapping files. These files map, for example, pixel 1 in each row to be a color picker as that column controls color. Each pixel is individually mapped. You may change the files in your installation of Paydex if you do uncover new information that we didn't know while making this. Please let us know about it and we'll officially add it!
