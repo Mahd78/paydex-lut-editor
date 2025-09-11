@@ -54,9 +54,9 @@
       "name": "Bumpmap Color Metal",
       "description": "Changes 3rd Column to be Metal",
       "channels": {
-        "R": {"type": "disabled", "description": "Changes nothing"},
-        "G": {"type": "disabled", "description": "Changes nothing"},
-        "B": {"type": "disabled", "description": "Changes nothing"},
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red Channel"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green Channel"},
+        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue Channel"},
         "A": {"type": "slider", "min": 0, "max": 1, "description": "How metallic the texture becomes"}
       }
     },
@@ -64,9 +64,9 @@
       "name": "Primary Color Metal",
       "description": "Changes 1st Column to be Metal",
       "channels": {
-        "R": {"type": "disabled", "description": "Changes nothing"},
-        "G": {"type": "disabled", "description": "Changes nothing"},
-        "B": {"type": "disabled", "description": "Changes nothing"},
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red Channel"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green Channel"},
+        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue Channel"},
         "A": {"type": "slider", "min": 0, "max": 1, "description": "How metallic the texture becomes"}
       }
     },
