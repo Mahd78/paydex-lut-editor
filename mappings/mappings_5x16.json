@@ -71,23 +71,23 @@
       }
     },
     "8": {
-      "name": "Unknown Column 8",
-      "description": "Further testing required",
+      "name": "Icon Position (Layer 2)",
+      "description": "Controls icons position and boundaries",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Moves sheet left/right. 0.5 = middle of cape"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Moves sheet up/down. Lower = higher"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Lateral size of atlas boundary"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Vertical size of atlas boundary"}
       }
     },
     "9": {
-      "name": "Unknown Column 9",
-      "description": "Further testing required",
+      "name": "Icon Focus & Bumpmap (Layer 2)",
+      "description": "Affects icons and bumpmap gradients",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Moves decal focus laterally"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Moves decal focus vertically. 0 = middle"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Rotates the sheet"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Magnifies decal sheet. Negative = rotate left"}
       }
     },
     "10": {
@@ -101,23 +101,23 @@
       }
     },
     "11": {
-      "name": "Unknown Column 11",
-      "description": "Further testing required",
+      "name": "Icon Position (Layer 3)",
+      "description": "Controls icons position and boundaries",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Moves sheet left/right. 0.5 = middle of cape"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Moves sheet up/down. Lower = higher"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Lateral size of atlas boundary"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Vertical size of atlas boundary"}
       }
     },
     "12": {
-      "name": "Unknown Column 12",
-      "description": "Further testing required",
+      "name": "Icon Focus & Bumpmap (Layer 3)",
+      "description": "Affects icons and bumpmap gradients",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Moves decal focus laterally"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Moves decal focus vertically. 0 = middle"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Rotates the sheet"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Magnifies decal sheet. Negative = rotate left"}
       }
     },
     "13": {
@@ -131,23 +131,23 @@
       }
     },
     "14": {
-      "name": "Unknown Column 14",
-      "description": "Further testing required",
+      "name": "Icon Position (Layer 4)",
+      "description": "Controls icons position and boundaries",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Moves sheet left/right. 0.5 = middle of cape"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Moves sheet up/down. Lower = higher"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Lateral size of atlas boundary"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Vertical size of atlas boundary"}
       }
     },
     "15": {
-      "name": "Unknown Column 15",
-      "description": "Further testing required",
+      "name": "Icon Focus & Bumpmap (Layer 4)",
+      "description": "Affects icons and bumpmap gradients",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Moves decal focus laterally"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Moves decal focus vertically. 0 = middle"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Rotates the sheet"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Magnifies decal sheet. Negative = rotate left"}
       }
     },
     "16": {
