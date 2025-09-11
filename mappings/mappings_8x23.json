@@ -15,8 +15,8 @@
       "description": "Changes how the texture looks.",
       "channels": {
         "R": {"type": "dropdown", "options": {"0": "Flat (dry grime)", "1": "Flat (wet grime)", "2": "Damascus", "3": "Suede (dry grime)", "4": "Suede (wet grime)", "5": "Wall (Bullet Holes)", "6": "Denim", "7": "Corduroy", "8": "Waffle", "9": "Wall (Plaster)", "10": "Wall (Concrete)", "11": "Raincoat", "12": "Wool (Knitted)", "13": "Wool (Woven)", "14": "Scrap Metal", "15": "Leather (Worn)", "16": "Linen", "17": "Linen (Worn)", "18": "Nylon", "19": "Leather (wet grime)", "20": "Leather (dry grime)", "21": "Boulder", "22": "Circuitboard", "23": "Dimpled (Square)", "24": "Vinyl", "25": "Circuitboard (Light)"}, "description": "Texture type"},
-        "G": {"type": "dropdown", "options": {"0": "Disabled", "1": "Enabled (activate column 23)"}, "description": "Must set to 1 and activate 23rd column"},
-        "B": {"type": "disabled", "description": "Changes nothing"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Depth intensity"},
+        "B": {"type": "slider", "min": 0, "max": 1, "description": "Column 3 intensity"},
         "A": {"type": "disabled", "description": "Changes nothing"}
       }
     },
@@ -132,7 +132,7 @@
     },
     "14": {
       "name": "Emissive Glow",
-      "description": "Makes the row's texture glow. To activate, set Columns 1, 3, and 6 alpha as listed",
+      "description": "Makes the row's texture glow. To activate, set columns 1, 3, and 6's alpha to .23 for half and .46 for full",
       "channels": {
         "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
         "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
