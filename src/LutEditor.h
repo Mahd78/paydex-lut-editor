@@ -264,4 +264,7 @@ private:
     void deletePreset(const std::string& presetName);
 
     void displayGridCell(int outerIndex, int innerIndex, bool isRowGrouping);
+
+    std::string droppedFilePath;
+    bool showConfirmationModal = false;
 };

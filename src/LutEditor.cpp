@@ -249,34 +249,26 @@ bool LutEditor::quickSave()
 // ------------------------------------------------------------
 bool LutEditor::handleDroppedFile(const std::string& filePath)
 {
-    // Get file extension
-    size_t lastDot = filePath.find_last_of('.');
-    if (lastDot == std::string::npos)
+    if (exrLoaded)
     {
-        LOG_WARNING("Dropped file has no extension: " + filePath);
-        return false;
+        droppedFilePath = filePath;
+        showConfirmationModal = true;
+        return true;
     }
     
-    std::string extension = filePath.substr(lastDot + 1);
-    
-    // Convert to lowercase for comparison
-    std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
-    
+    // if no file is loaded, just load it
+    std::string extension = filePath.substr(filePath.find_last_of(".") + 1);
+    bool success = false;
     if (extension == "exr")
     {
-        LOG_INFO("Loading dropped EXR file: " + filePath);
-        return loadEXR(filePath);
+        success = loadEXR(filePath);
     }
     else if (extension == "dds")
     {
-        LOG_INFO("Loading dropped DDS file: " + filePath);
-        return loadDDS(filePath);
+        success = loadDDS(filePath);
     }
-    else
-    {
-        LOG_WARNING("Unsupported file type dropped: " + extension + " (file: " + filePath + ")");
-        return false;
-    }
+
+    return success;
 }
 
 // ------------------------------------------------------------
@@ -489,6 +481,42 @@ void LutEditor::draw()
     if (showScratchPixelWindow)
     {
         showScratchPixelWindowUI();
+    }
+
+    if (showConfirmationModal)
+    {
+        ImGui::OpenPopup("Confirm File Load");
+    }
+
+    if (ImGui::BeginPopupModal("Confirm File Load", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::Text("Are you sure you want to load a new file?\nAll unsaved changes will be lost.\n");
+        ImGui::Separator();
+
+        if (ImGui::Button("OK", ImVec2(120, 0)))
+        {
+            showConfirmationModal = false;
+            
+            std::string extension = droppedFilePath.substr(droppedFilePath.find_last_of(".") + 1);
+            if (extension == "exr")
+            {
+                loadEXR(droppedFilePath);
+            }
+            else if (extension == "dds")
+            {
+                loadDDS(droppedFilePath);
+            }
+            
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SetItemDefaultFocus();
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120, 0)))
+        {
+            showConfirmationModal = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
     }
 }
 
