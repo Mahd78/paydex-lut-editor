@@ -2791,7 +2791,7 @@ void LutEditor::applyPresetToRow(int targetRow, const std::string& presetName)
 // Load presets from file
 void LutEditor::loadPresets()
 {
-    std::string presetsPath = getExecutableDir() + "/row_presets.json";
+    std::string presetsPath = WindowConfig::getRowPresetsConfigFilePath();
     std::ifstream file(presetsPath);
     
     if (!file.is_open())
@@ -2841,7 +2841,7 @@ void LutEditor::loadPresets()
 // Save presets to file
 void LutEditor::savePresets()
 {
-    std::string presetsPath = getExecutableDir() + "/row_presets.json";
+    std::string presetsPath = WindowConfig::getRowPresetsConfigFilePath();
     std::ofstream file(presetsPath);
     
     if (!file.is_open())

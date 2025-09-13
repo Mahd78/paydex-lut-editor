@@ -39,7 +39,10 @@ public:
     // Apply window state to SDL window
     static void applyWindowState(SDL_Window* window, const WindowState& state);
 
+    static std::string getConfigDirPath();
+    static std::string getWindowConfigFilePath();
+    static std::string getRowPresetsConfigFilePath();
+
 private:
-    static std::string getConfigFilePath();
     static WindowState getDefaultWindowState();
 };

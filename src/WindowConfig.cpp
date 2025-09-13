@@ -18,7 +18,7 @@
 // ------------------------------------------------------------
 WindowState WindowConfig::loadWindowState()
 {
-    std::string configPath = getConfigFilePath();
+    std::string configPath = getWindowConfigFilePath();
     
     std::ifstream file(configPath);
     if (!file.is_open())
@@ -67,7 +67,7 @@ WindowState WindowConfig::loadWindowState()
 // ------------------------------------------------------------
 void WindowConfig::saveWindowState(const WindowState& state)
 {
-    std::string configPath = getConfigFilePath();
+    std::string configPath = getWindowConfigFilePath();
     
     try
     {
@@ -167,9 +167,9 @@ void WindowConfig::applyWindowState(SDL_Window* window, const WindowState& state
 }
 
 // ------------------------------------------------------------
-// Get config file path
+// Get config directory path
 // ------------------------------------------------------------
-std::string WindowConfig::getConfigFilePath()
+std::string WindowConfig::getConfigDirPath()
 {
 #ifdef _WIN32
     // Use AppData/Local for Windows
@@ -183,12 +183,12 @@ std::string WindowConfig::getConfigFilePath()
         // Create directory if it doesn't exist
         CreateDirectoryA(configDir.c_str(), nullptr);
         
-        return configDir + "\\window_config.json";
+        return configDir;
     }
     else
     {
         // Fallback to current directory
-        return "window_config.json";
+        return ".";
     }
 #else
     // Use ~/.config for Linux/Mac
@@ -206,14 +206,31 @@ std::string WindowConfig::getConfigFilePath()
         // Create directory if it doesn't exist (simplified, should use mkdir -p equivalent)
         system(("mkdir -p " + configDir).c_str());
         
-        return configDir + "/window_config.json";
+        return configDir;
     }
     else
     {
         // Fallback to current directory
-        return "window_config.json";
+        return ".";
     }
 #endif
+}
+
+
+// ------------------------------------------------------------
+// Get window config file path
+// ------------------------------------------------------------
+std::string WindowConfig::getWindowConfigFilePath()
+{
+    return getConfigDirPath() + "/window_config.json";
+}
+
+// ------------------------------------------------------------
+// Get row presets config file path
+// ------------------------------------------------------------
+std::string WindowConfig::getRowPresetsConfigFilePath()
+{
+    return getConfigDirPath() + "/row_presets.json";
 }
 
 // ------------------------------------------------------------
