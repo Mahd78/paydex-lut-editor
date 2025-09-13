@@ -5,6 +5,7 @@
 #include "DdsReader.h"
 #include "FileDialog.h"
 #include "Logger.h"
+#include "WindowConfig.h"
 
 #include <nlohmann/json.hpp>
 #include "../external/imgui/imgui.h"
@@ -49,6 +50,10 @@ LutEditor::LutEditor()
 
     // Load debug data on startup
     loadDebugShineData();
+
+    // Load window state to get the font size
+    WindowState windowState = WindowConfig::loadWindowState();
+    fontSize = windowState.fontSize;
 }
 
 // ------------------------------------------------------------
@@ -807,6 +812,21 @@ void LutEditor::showOptionsWindow()
     }
     ImGui::SameLine();
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Manage and apply row presets");
+
+     ImGui::Separator();
+    
+    // UI Font Size
+    ImGui::Text("UI Settings:");
+    ImGui::SliderFloat("Font Size", &fontSize, 12.0f, 48.0f, "%.0f");
+    if (ImGui::IsItemDeactivatedAfterEdit())
+    {
+        WindowState currentHostWindowState = WindowConfig::loadWindowState();
+        currentHostWindowState.fontSize = fontSize;
+        WindowConfig::saveWindowState(currentHostWindowState);
+    }
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Restart the application to see the font size change.");
+
+    
     
     ImGui::End();
 }
@@ -3103,4 +3123,9 @@ std::string LutEditor::getCurrentFileName() const
         return currentExrPath.substr(lastSlash + 1);
     }
     return currentExrPath;
+}
+
+float LutEditor::getFontSize() const
+{
+    return fontSize;
 }

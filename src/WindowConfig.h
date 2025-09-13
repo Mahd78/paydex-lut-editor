@@ -10,12 +10,13 @@ struct WindowState
     int width = 1280;
     int height = 720;
     bool maximized = false;
+    float fontSize = 22.0f;
     
     // Default constructor with sensible defaults
     WindowState() = default;
     
-    WindowState(int x, int y, int width, int height, bool maximized = false)
-        : x(x), y(y), width(width), height(height), maximized(maximized) {}
+    WindowState(int x, int y, int width, int height, bool maximized = false, float fontSize = 22.0f)
+        : x(x), y(y), width(width), height(height), maximized(maximized), fontSize(fontSize) {}
 };
 
 class WindowConfig

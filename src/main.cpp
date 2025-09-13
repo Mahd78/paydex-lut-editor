@@ -103,7 +103,7 @@ int main(int argc, char* argv[])
         io.Fonts->Clear();
 
         // Load Segoe UI
-        io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/segoeui.ttf", 22.0f);
+        io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/segoeui.ttf", windowState.fontSize);
 
         // Setup Platform/Renderer bindings
         ImGui_ImplSDL2_InitForOpenGL(window, gl_context);
@@ -227,6 +227,7 @@ int main(int argc, char* argv[])
         // -----------------------------
         LOG_INFO("Saving window configuration");
         WindowState finalState = WindowConfig::getCurrentWindowState(window);
+        finalState.fontSize = editor.getFontSize();
         
         // If window is maximized, save the last normal state with maximized flag
         if (finalState.maximized)

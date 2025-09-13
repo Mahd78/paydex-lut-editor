@@ -38,6 +38,7 @@ WindowState WindowConfig::loadWindowState()
         state.width = j.value("width", 1280);
         state.height = j.value("height", 720);
         state.maximized = j.value("maximized", false);
+        state.fontSize = j.value("fontSize", 22.0f);
         
         // Validate dimensions
         if (state.width < 400) state.width = 400;
@@ -73,6 +74,7 @@ void WindowConfig::saveWindowState(const WindowState& state)
         j["width"] = state.width;
         j["height"] = state.height;
         j["maximized"] = state.maximized;
+        j["fontSize"] = state.fontSize;
         
         std::ofstream file(configPath);
         if (file.is_open())

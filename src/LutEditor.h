@@ -67,6 +67,8 @@ public:
     // Get file name for window name
     std::string getCurrentFileName() const;
 
+    float getFontSize() const;
+
 private:
     LUTGrid lut;
     LUTDimensions dimensions;
@@ -142,6 +144,7 @@ private:
     
     // UI state
     bool exrLoaded = false;
+    float fontSize;
     bool mappingsLoaded = false;
     bool showPixelGridWindow = true;  // Show pixel grid by default
     bool showOptionsWindowFlag = true;    // Show options window by default
