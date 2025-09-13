@@ -37,7 +37,7 @@ int main(int argc, char* argv[])
         // Initialize Logger
         // -----------------------------
         Logger::getInstance().initialize("lut_editor.log");
-        LOG_INFO("LUT Editor application starting");
+        LOG_INFO("LUT Editor application starting. v1.2.");
 
         // -----------------------------
         // SDL + OpenGL init
