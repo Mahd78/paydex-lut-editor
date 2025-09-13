@@ -1538,8 +1538,8 @@ void LutEditor::showPixelGrid()
     ImVec2 windowSize = ImGui::GetContentRegionAvail();
     int totalCols = dimensions.cols + (showDebugColumn ? 1 : 0);
     float cellSize = std::min(
-        (windowSize.x - 20) / totalCols,  // Leave some margin
-        (windowSize.y - 60) / dimensions.rows   // Leave space for controls
+        (windowSize.x) / totalCols,
+        (windowSize.y) / dimensions.rows
     );
     cellSize = std::max(cellSize, 10.0f);  // Minimum cell size
     cellSize = std::min(cellSize, 70.0f);  // Maximum cell size
