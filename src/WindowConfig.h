@@ -11,12 +11,17 @@ struct WindowState
     int height = 720;
     bool maximized = false;
     float fontSize = 22.0f;
-    
+    bool showPixelGrid = true;
+    bool showRowPresets = true;
+    bool showScratchPixel = true;
+
     // Default constructor with sensible defaults
     WindowState() = default;
-    
-    WindowState(int x, int y, int width, int height, bool maximized = false, float fontSize = 22.0f)
-        : x(x), y(y), width(width), height(height), maximized(maximized), fontSize(fontSize) {}
+
+    WindowState(int x, int y, int width, int height, bool maximized = false, float fontSize = 22.0f,
+                bool showPixelGrid = true, bool showRowPresets = true, bool showScratchPixel = true)
+        : x(x), y(y), width(width), height(height), maximized(maximized), fontSize(fontSize),
+          showPixelGrid(showPixelGrid), showRowPresets(showRowPresets), showScratchPixel(showScratchPixel) {}
 };
 
 class WindowConfig

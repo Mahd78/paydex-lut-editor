@@ -69,6 +69,11 @@ public:
 
     float getFontSize() const;
 
+    bool showPixelGridWindow = true;  // Show pixel grid by default
+    bool showOptionsWindowFlag = true;    // Show options window by default
+    bool showScratchPixelWindow = false; // Scratch pixel window
+    bool showPresetsWindow = true;
+
 private:
     LUTGrid lut;
     LUTDimensions dimensions;
@@ -147,9 +152,6 @@ private:
     bool exrLoaded = false;
     float fontSize;
     bool mappingsLoaded = false;
-    bool showPixelGridWindow = true;  // Show pixel grid by default
-    bool showOptionsWindowFlag = true;    // Show options window by default
-    bool showScratchPixelWindow = false; // Scratch pixel window
     bool groupByRows = true;  // Toggle between row and column grouping
     MappingType currentMappingType = MappingType::Material;  // Default to Material
     bool showDebugColumn = false; // New member for debug column toggle
@@ -248,7 +250,6 @@ private:
     std::unordered_map<std::string, RowPreset> rowPresets;
     std::array<char, 256> newPresetName;
     std::string selectedPreset;
-    bool showPresetsWindow = true;
 
     // Middle-click snap functionality
     PixelPosition snappedPixel;

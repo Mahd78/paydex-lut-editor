@@ -39,6 +39,9 @@ WindowState WindowConfig::loadWindowState()
         state.height = j.value("height", 720);
         state.maximized = j.value("maximized", false);
         state.fontSize = j.value("fontSize", 22.0f);
+        state.showPixelGrid = j.value("showPixelGrid", true);
+        state.showRowPresets = j.value("showRowPresets", true);
+        state.showScratchPixel = j.value("showScratchPixel", true);
         
         // Validate dimensions
         if (state.width < 400) state.width = 400;
@@ -75,6 +78,9 @@ void WindowConfig::saveWindowState(const WindowState& state)
         j["height"] = state.height;
         j["maximized"] = state.maximized;
         j["fontSize"] = state.fontSize;
+        j["showPixelGrid"] = state.showPixelGrid;
+        j["showRowPresets"] = state.showRowPresets;
+        j["showScratchPixel"] = state.showScratchPixel;
         
         std::ofstream file(configPath);
         if (file.is_open())

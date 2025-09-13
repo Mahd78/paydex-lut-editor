@@ -51,9 +51,12 @@ LutEditor::LutEditor()
     // Load debug data on startup
     loadDebugShineData();
 
-    // Load window state to get the font size
+    // Load window state
     WindowState windowState = WindowConfig::loadWindowState();
     fontSize = windowState.fontSize;
+    showPixelGridWindow = windowState.showPixelGrid;
+    showPresetsWindow = windowState.showRowPresets;
+    showScratchPixelWindow = windowState.showScratchPixel;
 
     // Initialize scratch pixel
     scratchPixel = {1.0f, 1.0f, 1.0f, 1.0f}; // Default to white
@@ -810,6 +813,12 @@ void LutEditor::showOptionsWindow()
         if (ImGui::Button("Toggle Pixel Grid Window"))
         {
             showPixelGridWindow = !showPixelGridWindow;
+            // Save window state immediately when toggled
+            WindowState currentHostWindowState = WindowConfig::loadWindowState();
+            currentHostWindowState.showPixelGrid = showPixelGridWindow;
+            currentHostWindowState.showRowPresets = showPresetsWindow;
+            currentHostWindowState.showScratchPixel = showScratchPixelWindow;
+            WindowConfig::saveWindowState(currentHostWindowState);
         }
         ImGui::SameLine();
         ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Visual representation of the LUT");
@@ -818,6 +827,12 @@ void LutEditor::showOptionsWindow()
     if (ImGui::Button("Toggle Row Presets Window"))
     {
         showPresetsWindow = !showPresetsWindow;
+        // Save window state immediately when toggled
+        WindowState currentHostWindowState = WindowConfig::loadWindowState();
+        currentHostWindowState.showPixelGrid = showPixelGridWindow;
+        currentHostWindowState.showRowPresets = showPresetsWindow;
+        currentHostWindowState.showScratchPixel = showScratchPixelWindow;
+        WindowConfig::saveWindowState(currentHostWindowState);
     }
     ImGui::SameLine();
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Manage and apply row presets");
@@ -825,6 +840,12 @@ void LutEditor::showOptionsWindow()
     if (ImGui::Button("Toggle Scratch Pixel"))
     {
         showScratchPixelWindow = !showScratchPixelWindow;
+        // Save window state immediately when toggled
+        WindowState currentHostWindowState = WindowConfig::loadWindowState();
+        currentHostWindowState.showPixelGrid = showPixelGridWindow;
+        currentHostWindowState.showRowPresets = showPresetsWindow;
+        currentHostWindowState.showScratchPixel = showScratchPixelWindow;
+        WindowConfig::saveWindowState(currentHostWindowState);
     }
     ImGui::SameLine();
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "A pixel for color picking");
@@ -838,6 +859,9 @@ void LutEditor::showOptionsWindow()
     {
         WindowState currentHostWindowState = WindowConfig::loadWindowState();
         currentHostWindowState.fontSize = fontSize;
+        currentHostWindowState.showPixelGrid = showPixelGridWindow;
+        currentHostWindowState.showRowPresets = showPresetsWindow;
+        currentHostWindowState.showScratchPixel = showScratchPixelWindow;
         WindowConfig::saveWindowState(currentHostWindowState);
     }
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Restart the application to see the font size change.");

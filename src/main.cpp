@@ -229,6 +229,11 @@ int main(int argc, char* argv[])
         WindowState finalState = WindowConfig::getCurrentWindowState(window);
         finalState.fontSize = editor.getFontSize();
         
+        // Get the current toggle states from the editor
+        finalState.showPixelGrid = editor.showPixelGridWindow;
+        finalState.showRowPresets = editor.showPresetsWindow;
+        finalState.showScratchPixel = editor.showScratchPixelWindow;
+        
         // If window is maximized, save the last normal state with maximized flag
         if (finalState.maximized)
         {
