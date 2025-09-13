@@ -54,6 +54,9 @@ LutEditor::LutEditor()
     // Load window state to get the font size
     WindowState windowState = WindowConfig::loadWindowState();
     fontSize = windowState.fontSize;
+
+    // Initialize scratch pixel
+    scratchPixel = {1.0f, 1.0f, 1.0f, 1.0f}; // Default to white
 }
 
 // ------------------------------------------------------------
@@ -478,6 +481,12 @@ void LutEditor::draw()
     
     // Show presets window
     showPresetsWindowUI();
+
+    // Show scratch pixel window
+    if (showScratchPixelWindow)
+    {
+        showScratchPixelWindowUI();
+    }
 }
 
 // ------------------------------------------------------------
@@ -813,6 +822,13 @@ void LutEditor::showOptionsWindow()
     ImGui::SameLine();
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Manage and apply row presets");
 
+    if (ImGui::Button("Toggle Scratch Pixel"))
+    {
+        showScratchPixelWindow = !showScratchPixelWindow;
+    }
+    ImGui::SameLine();
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "A pixel for color picking");
+
      ImGui::Separator();
     
     // UI Font Size
@@ -830,6 +846,31 @@ void LutEditor::showOptionsWindow()
     
     ImGui::End();
 }
+
+
+// ------------------------------------------------------------
+// Show scratch pixel window
+// ------------------------------------------------------------
+void LutEditor::showScratchPixelWindowUI()
+{
+    if (!showScratchPixelWindow)
+        return;
+
+    ImGui::Begin("Scratch Pixel", &showScratchPixelWindow, ImGuiWindowFlags_AlwaysAutoResize);
+    ImGui::Text("Use 'Right Click' in the pixel grid to paste this color.");
+
+    float color[4] = { scratchPixel.r, scratchPixel.g, scratchPixel.b, scratchPixel.a };
+    if (ImGui::ColorPicker4("##picker", color, ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoSmallPreview))
+    {
+        scratchPixel.r = color[0];
+        scratchPixel.g = color[1];
+        scratchPixel.b = color[2];
+        scratchPixel.a = color[3];
+    }
+
+    ImGui::End();
+}
+
 
 // ------------------------------------------------------------
 // UI wrapper methods that record undo actions
@@ -1454,7 +1495,7 @@ void LutEditor::showPixelGrid()
 	ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Left click + drag: Select rectangle");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl + left click: Toggle individual pixels");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Middle click: Scroll to pixel in editor window");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Right click: Paste at position");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Right click: Paste scratch pixel color");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl+C: Copy selection");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Ctrl+V: Paste at mouse position");
     ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Esc: Clear selection");
@@ -1630,6 +1671,12 @@ void LutEditor::showPixelGrid()
                 mouseRow + 1, mouseCol + 1,
                 entry.r, entry.g, entry.b, entry.a
             );
+
+            // Hotkey for pasting scratch pixel
+            if (ImGui::IsMouseDown(ImGuiMouseButton_Right))
+            {
+                setPixelValue(mouseRow, mouseCol, scratchPixel, "Paste Scratch Pixel");
+            }
             
             // Left mouse button - selection
             if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
@@ -1682,12 +1729,6 @@ void LutEditor::showPixelGrid()
                 }
             }
             
-            // Right mouse button - paste
-            if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
-            {
-                LOG_INFO("Right click detected - attempting to paste from system clipboard");
-                pasteSelection(mouseRow, mouseCol);
-            }
             
             // Middle mouse button - snap to pixel in LUT editor
             if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle))

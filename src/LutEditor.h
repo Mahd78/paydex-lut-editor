@@ -118,6 +118,7 @@ private:
     void showControls();
     void showOptionsWindow();  // Options window
     void showPixelGrid();  // New pixel grid window for visual aid
+    void showScratchPixelWindowUI(); // Scratch pixel window
     bool isColorColumn(int columnNum) const;
     bool isColorRow(int rowNum) const;
     
@@ -148,10 +149,14 @@ private:
     bool mappingsLoaded = false;
     bool showPixelGridWindow = true;  // Show pixel grid by default
     bool showOptionsWindowFlag = true;    // Show options window by default
+    bool showScratchPixelWindow = false; // Scratch pixel window
     bool groupByRows = true;  // Toggle between row and column grouping
     MappingType currentMappingType = MappingType::Material;  // Default to Material
     bool showDebugColumn = false; // New member for debug column toggle
     
+    // Scratch Pixel
+    LUTEntry scratchPixel;
+
     // Export filename
     std::array<char, 256> exportFilename;
     void updateExportFilename();
