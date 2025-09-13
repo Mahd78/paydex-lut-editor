@@ -572,7 +572,7 @@ void LutEditor::showControls()
 // ------------------------------------------------------------
 void LutEditor::showOptionsWindow()
 {
-    ImGui::Begin("Options", &showOptionsWindowFlag);
+    ImGui::Begin("Options", nullptr);
     
     // File loading section
     ImGui::Text("File Operations:");
