@@ -1070,7 +1070,6 @@ bool LutEditor::drawColorPickerControlWithUndo(const std::string& label, LUTEntr
 
 
     bool changed = false;
-    LUTEntry oldEntry = entry;
 
     // Create a color picker for RGB channels
     float color[4] = { entry.r, entry.g, entry.b, entry.a };
@@ -1084,12 +1083,16 @@ bool LutEditor::drawColorPickerControlWithUndo(const std::string& label, LUTEntr
         float initial_y = ImGui::GetCursorPosY();
         ImGui::SetCursorPosY(initial_y - ImGui::GetStyle().FramePadding.y - 20);
 
+        static std::map<std::string, LUTEntry> originalColorValues;
+        std::string popup_id = "color_picker_popup##" + std::to_string(row) + "_" + std::to_string(col);
+
         if (ImGui::ColorButton("##color_button", ImVec4(entry.r, entry.g, entry.b, entry.a), 0, ImVec2(40, 40)))
         {
-            ImGui::OpenPopup("color_picker_popup");
+            ImGui::OpenPopup(popup_id.c_str());
+            originalColorValues[popup_id] = entry;
         }
 
-        if (ImGui::BeginPopup("color_picker_popup"))
+        if (ImGui::BeginPopup(popup_id.c_str()))
         {
             ImGuiColorEditFlags picker_flags = ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoSmallPreview;
              if (!hasA || colMapping.channels.at("A").type == "disabled")
@@ -1099,14 +1102,33 @@ bool LutEditor::drawColorPickerControlWithUndo(const std::string& label, LUTEntr
 
             if (ImGui::ColorPicker4("##picker", color, picker_flags))
             {
-                if (color[0] != entry.r || color[1] != entry.g || color[2] != entry.b || (hasA && color[3] != entry.a))
-                {
-                    LUTEntry newEntry = { color[0], color[1], color[2], hasA ? color[3] : entry.a };
-                    setPixelValue(row, col, newEntry, "Color Picker");
-                    changed = true;
-                }
+                // Live update for visual feedback, but DON'T record undo yet.
+                entry.r = color[0];
+                entry.g = color[1];
+                entry.b = color[2];
+                if (hasA) entry.a = color[3];
             }
             ImGui::EndPopup();
+        }
+        else
+        {
+            // This 'else' block executes when the popup is not open.
+            // If we have an original value stored, it means the popup was just closed.
+            if (originalColorValues.count(popup_id))
+            {
+                const LUTEntry& originalEntry = originalColorValues.at(popup_id);
+                if (originalEntry.r != entry.r || originalEntry.g != entry.g || originalEntry.b != entry.b || (hasA && originalEntry.a != entry.a))
+                {
+                    // The color has changed. Now we record the undo action.
+                    // We need to revert the lut entry to the original value before calling setPixelValue
+                    // so that the correct 'oldValue' is recorded.
+                    LUTEntry finalEntry = entry;
+                    lut[row][col] = originalEntry; // Revert
+                    setPixelValue(row, col, finalEntry, "Color Picker");
+                    changed = true;
+                }
+                originalColorValues.erase(popup_id);
+            }
         }
     }
 
