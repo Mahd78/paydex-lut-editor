@@ -1,9 +1,9 @@
 #include "DdsReader.h"
-#include "Logger.h" // Make sure Logger is included
-
+#include "Logger.h"
+#include "half.hpp"
 #include <fstream>
 #include <vector>
-#include <sstream> // For formatting log messages
+#include <sstream>
 #include <iomanip>
 
 // ... (DDS structures and constants remain the same) ...
@@ -55,7 +55,10 @@ struct DXT10Header {
 // Constants
 const uint32_t PIXEL_FORMAT_FLAG_FOURCC = 0x4;
 const uint32_t PIXEL_FORMAT_FLAG_RGB = 0x40;
+
 const uint32_t DXGI_FORMAT_R32G32B32A32_FLOAT = 2;
+const uint32_t DXGI_FORMAT_R16G16B16A16_FLOAT = 10;
+const uint32_t DXGI_FORMAT_R8G8B8A8_UNORM = 28;
 
 
 // --- Helper to format messages ---
@@ -149,82 +152,73 @@ bool DdsReader::load(const std::string& path,
         }
 
         lut.assign(dimensions.rows, std::vector<LUTEntry>(dimensions.cols));
-
-        if (header.pixelFormat.flags & PIXEL_FORMAT_FLAG_FOURCC)
+        if (header.pixelFormat.flags & PIXEL_FORMAT_FLAG_FOURCC && header.pixelFormat.fourCC == FOURCC_DX10)
         {
-            Logger::getInstance().info("FourCC format detected.");
-            switch (header.pixelFormat.fourCC)
+            Logger::getInstance().info("DX10 format detected.");
+            DXT10Header dxt10Header;
+            file.read(reinterpret_cast<char*>(&dxt10Header), sizeof(dxt10Header));
+            if (file.fail()) {
+                Logger::getInstance().error("Failed to read DXT10 header.");
+                return false;
+            }
+
+            Logger::getInstance().info("DXGI Format: " + std::to_string(dxt10Header.dxgiFormat));
+
+            switch (dxt10Header.dxgiFormat)
             {
-                case FOURCC_DXT1: case FOURCC_DXT3: case FOURCC_DXT5:
+                case DXGI_FORMAT_R32G32B32A32_FLOAT:
                 {
-                    uint32_t blockSize = (header.pixelFormat.fourCC == FOURCC_DXT1) ? 8 : 16;
-                    uint32_t compressedSize = ((header.width + 3) / 4) * ((header.height + 3) / 4) * blockSize;
-                    std::vector<uint8_t> compressedData(compressedSize);
-                    file.read(reinterpret_cast<char*>(compressedData.data()), compressedSize);
-
-                    if (file.fail()) {
-                        Logger::getInstance().error("Failed to read compressed pixel data.");
-                        return false;
+                    Logger::getInstance().info("Reading R32G32B32A32_FLOAT data.");
+                    for (int row = 0; row < dimensions.rows; ++row) {
+                        for (int col = 0; col < dimensions.cols; ++col) {
+                            file.read(reinterpret_cast<char*>(&lut[row][col]), sizeof(LUTEntry));
+                        }
                     }
-
-                    if (header.pixelFormat.fourCC == FOURCC_DXT1) DecompressDXT1(header.width, header.height, compressedData, lut);
-                    else if (header.pixelFormat.fourCC == FOURCC_DXT3) DecompressDXT3(header.width, header.height, compressedData, lut);
-                    else DecompressDXT5(header.width, header.height, compressedData, lut);
                     break;
                 }
-                case FOURCC_DX10:
+                case DXGI_FORMAT_R16G16B16A16_FLOAT:
                 {
-                    Logger::getInstance().info("DX10 format detected.");
-                    DXT10Header dxt10Header;
-                    file.read(reinterpret_cast<char*>(&dxt10Header), sizeof(dxt10Header));
-                    if (file.fail()) {
-                        Logger::getInstance().error("Failed to read DXT10 header.");
-                        return false;
-                    }
-
-                    Logger::getInstance().info("DXGI Format: " + std::to_string(dxt10Header.dxgiFormat));
-
-                    if (dxt10Header.dxgiFormat == DXGI_FORMAT_R32G32B32A32_FLOAT) {
-                        Logger::getInstance().info("Reading R32G32B32A32_FLOAT data.");
-                        for (int row = 0; row < dimensions.rows; ++row) {
-                            for (int col = 0; col < dimensions.cols; ++col) {
-                                file.read(reinterpret_cast<char*>(&lut[row][col].r), sizeof(float) * 4);
-                                if (file.fail()) {
-                                    Logger::getInstance().error("Failed to read pixel data at row " + std::to_string(row) + ", col " + std::to_string(col));
-                                    return false;
-                                }
+                    Logger::getInstance().info("Reading and converting R16G16B16A16_FLOAT data.");
+                    for (int row = 0; row < dimensions.rows; ++row) {
+                        for (int col = 0; col < dimensions.cols; ++col) {
+                            // Read 4 half-precision float values (4 * 16 bits = 8 bytes)
+                            uint16_t half_pixel[4];
+                            file.read(reinterpret_cast<char*>(half_pixel), 8);
+                            if (file.fail()) {
+                                Logger::getInstance().error("Failed to read half-float pixel data at row " + std::to_string(row) + ", col " + std::to_string(col));
+                                return false;
                             }
+                            
+                            // Use half_float::half::from_bits() to interpret the raw uint16_t data
+                            // as a half-precision float, which is then converted to a standard float.
+ lut[row][col].r = *reinterpret_cast<half_float::half*>(&half_pixel[0]);
+                            lut[row][col].g = *reinterpret_cast<half_float::half*>(&half_pixel[1]);
+                            lut[row][col].b = *reinterpret_cast<half_float::half*>(&half_pixel[2]);
+                            lut[row][col].a = *reinterpret_cast<half_float::half*>(&half_pixel[3]);
                         }
-                    } else {
-                        Logger::getInstance().error("Unsupported DX10 format. Expected " + std::to_string(DXGI_FORMAT_R32G32B32A32_FLOAT) 
-                                      + ", got " + std::to_string(dxt10Header.dxgiFormat) + ".");
-                        return false;
+                    }
+                    break;
+                }
+                case DXGI_FORMAT_R8G8B8A8_UNORM:
+                {
+                    Logger::getInstance().info("Reading R8G8B8A8_UNORM data.");
+                    for (int row = 0; row < dimensions.rows; ++row) {
+                        for (int col = 0; col < dimensions.cols; ++col) {
+                            uint8_t pixel[4];
+                            file.read(reinterpret_cast<char*>(pixel), 4);
+                            // Convert from 0-255 integer to 0.0-1.0 float
+                            lut[row][col].r = pixel[0] / 255.0f;
+                            lut[row][col].g = pixel[1] / 255.0f;
+                            lut[row][col].b = pixel[2] / 255.0f;
+                            lut[row][col].a = pixel[3] / 255.0f;
+                        }
                     }
                     break;
                 }
                 default:
-                    Logger::getInstance().error("Unsupported FourCC format: " + to_hex_string(header.pixelFormat.fourCC) + ".");
+                {
+                    Logger::getInstance().error("Unsupported DXGI format: " + std::to_string(dxt10Header.dxgiFormat));
                     return false;
-            }
-        }
-        else if (header.pixelFormat.flags & PIXEL_FORMAT_FLAG_RGB)
-        {
-            Logger::getInstance().info("Uncompressed RGB format detected.");
-            int bytesPerPixel = header.pixelFormat.rgbBitCount / 8;
-            if (bytesPerPixel != 3 && bytesPerPixel != 4) {
-                 Logger::getInstance().error("Unsupported RGB bit count: " + std::to_string(header.pixelFormat.rgbBitCount));
-                 return false;
-            }
-
-            for (int row = 0; row < dimensions.rows; ++row) {
-                for (int col = 0; col < dimensions.cols; ++col) {
-                    uint8_t pixel[4] = {0, 0, 0, 255};
-                    file.read(reinterpret_cast<char*>(pixel), bytesPerPixel);
-
-                    lut[row][col].r = pixel[2] / 255.0f;
-                    lut[row][col].g = pixel[1] / 255.0f;
-                    lut[row][col].b = pixel[0] / 255.0f;
-                    lut[row][col].a = (bytesPerPixel == 4) ? pixel[3] / 255.0f : 1.0f;
                 }
             }
         }
