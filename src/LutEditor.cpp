@@ -6,6 +6,7 @@
 #include "FileDialog.h"
 #include "Logger.h"
 #include "WindowConfig.h"
+#include "resource.h"
 
 #include <nlohmann/json.hpp>
 #include "../external/imgui/imgui.h"
@@ -16,6 +17,7 @@
 #include <limits>
 #include <algorithm>
 #include <filesystem>
+#include <vector>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -272,22 +274,21 @@ bool LutEditor::handleDroppedFile(const std::string& filePath)
 }
 
 // ------------------------------------------------------------
-// Load mappings from JSON
+// Load mappings from JSON resource
 // ------------------------------------------------------------
-void LutEditor::loadMappings(const std::string& jsonPath)
+void LutEditor::loadMappings(int resourceId)
 {
-    std::ifstream file(jsonPath);
-    if (!file.is_open())
+    std::vector<char> jsonData = loadResource(resourceId);
+    if (jsonData.empty())
     {
-        LOG_WARNING("Could not open mappings file: " + jsonPath);
+        LOG_WARNING("Could not open mappings resource with ID: " + std::to_string(resourceId));
         mappingsLoaded = false;
         return;
     }
 
     try
     {
-        nlohmann::json j;
-        file >> j;
+        nlohmann::json j = nlohmann::json::parse(jsonData.begin(), jsonData.end());
 
         columnMappings.clear();
 
@@ -331,11 +332,11 @@ void LutEditor::loadMappings(const std::string& jsonPath)
         }
 
         mappingsLoaded = true;
-        LOG_INFO("Loaded mappings for " + std::to_string(columnMappings.size()) + " columns");
+        LOG_INFO("Loaded mappings for " + std::to_string(columnMappings.size()) + " columns from resource ID: " + std::to_string(resourceId));
     }
     catch (std::exception& e)
     {
-        LOG_ERROR("Failed to parse mappings: " + std::string(e.what()));
+        LOG_ERROR("Failed to parse mappings from resource ID " + std::to_string(resourceId) + ": " + std::string(e.what()));
         mappingsLoaded = false;
     }
 }
@@ -345,19 +346,19 @@ void LutEditor::loadMappings(const std::string& jsonPath)
 // ------------------------------------------------------------
 void LutEditor::loadDebugShineData()
 {
-    std::string debugShinePath = getExecutableDir() + "/debugshine.json";
-    std::ifstream file(debugShinePath);
+    // Load the embedded resource data
+    std::vector<char> jsonData = loadResource(IDR_DEBUGSHINE_JSON);
 
-    if (!file.is_open())
+    if (jsonData.empty())
     {
-        LOG_WARNING("Could not open debugshine.json file: " + debugShinePath);
+        LOG_WARNING("Could not open debugshine.json from resources.");
         return;
     }
 
     try
     {
-        nlohmann::json j;
-        file >> j;
+        // Parse the JSON data directly from the vector of chars
+        nlohmann::json j = nlohmann::json::parse(jsonData.begin(), jsonData.end());
 
         debugColumn.clear();
 
@@ -375,12 +376,12 @@ void LutEditor::loadDebugShineData()
                     debugColumn.push_back(entry);
                 }
             }
-            LOG_INFO("Loaded " + std::to_string(debugColumn.size()) + " entries from debugshine.json");
+            LOG_INFO("Loaded " + std::to_string(debugColumn.size()) + " entries from debugshine.json resource");
         }
     }
     catch (std::exception& e)
     {
-        LOG_ERROR("Failed to parse debugshine.json: " + std::string(e.what()));
+        LOG_ERROR("Failed to parse debugshine.json resource: " + std::string(e.what()));
         debugColumn.clear();
     }
 }
@@ -2211,18 +2212,16 @@ bool LutEditor::pasteFromSystemClipboard() { return false; }
 // ------------------------------------------------------------
 void LutEditor::loadMappingForType(MappingType type)
 {
-    std::string baseDir = getExecutableDir();
-
     switch (type)
     {
         case MappingType::Material:
-            loadMappings(baseDir + "/mappings_8x23.json");
+            loadMappings(IDR_MAPPINGS_8X23);
             break;
         case MappingType::Cape:
-            loadMappings(baseDir + "/mappings_5x16.json");
+            loadMappings(IDR_MAPPINGS_5X16);
             break;
         case MappingType::Pattern:
-            loadMappings(baseDir + "/mappings_1x3.json");
+            loadMappings(IDR_MAPPINGS_1X3);
             break;
         case MappingType::Unknown:
             generateUnknownMapping();
@@ -3092,20 +3091,20 @@ bool LutEditor::replaceFileWithDebugLut()
         return false;
     }
 
-    // Path to the debugshine.exr file
-    std::string debugExrPath = getExecutableDir() + "/debugshine.exr";
-    if (!std::filesystem::exists(debugExrPath))
+    // Load the debug EXR from the embedded resource
+    std::vector<char> exrData = loadResource(IDR_DEBUGSHINE_EXR);
+    if (exrData.empty())
     {
-        LOG_ERROR("Debug LUT file not found at: " + debugExrPath);
+        LOG_ERROR("Failed to load debugshine.exr from resources.");
         return false;
     }
 
-    // Load the full debug LUT from the EXR file
+    // Load the full debug LUT from the memory buffer
     LUTGrid debugLut;
     LUTDimensions debugDims;
-    if (!ExrLoader::load(debugExrPath, debugLut, debugDims))
+    if (!ExrLoader::loadFromMemory(exrData, debugLut, debugDims))
     {
-        LOG_ERROR("Failed to load debug LUT from: " + debugExrPath);
+        LOG_ERROR("Failed to parse debug LUT from memory resource.");
         return false;
     }
 
@@ -3183,4 +3182,24 @@ std::string LutEditor::getCurrentFileName() const
 float LutEditor::getFontSize() const
 {
     return fontSize;
+}
+
+std::vector<char> LutEditor::loadResource(int resourceId) 
+{
+    HRSRC hRes = FindResource(NULL, MAKEINTRESOURCE(resourceId), RT_RCDATA);
+    if (hRes == NULL) {
+        LOG_ERROR("Could not find resource with ID: " + std::to_string(resourceId));
+        return {};
+    }
+    HGLOBAL hResLoad = LoadResource(NULL, hRes);
+    if (hResLoad == NULL) {
+        LOG_ERROR("Could not load resource with ID: " + std::to_string(resourceId));
+        return {};
+    }
+    
+    void* pResData = LockResource(hResLoad);
+    DWORD dwSize = SizeofResource(NULL, hRes);
+
+    const char* pData = static_cast<const char*>(pResData);
+    return std::vector<char>(pData, pData + dwSize);
 }

@@ -2,6 +2,7 @@
 
 #include "LutTypes.h"
 #include <string>
+#include <vector>
 
 class ExrLoader
 {
@@ -10,4 +11,5 @@ public:
     static bool load(const std::string& path,
                      LUTGrid& outLut,
                      LUTDimensions& outDimensions);
+    static bool loadFromMemory(const std::vector<char>& buffer, LUTGrid& lut, LUTDimensions& dimensions);
 };

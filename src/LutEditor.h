@@ -115,7 +115,7 @@ private:
     bool hasSystemClipboardData();
 
     // Load per-channel, per-pixel mappings
-    void loadMappings(const std::string& jsonPath);
+    void loadMappings(int resourceId);
     void loadDebugShineData();
 
     // UI helpers
@@ -267,4 +267,5 @@ private:
 
     std::string droppedFilePath;
     bool showConfirmationModal = false;
+    std::vector<char> loadResource(int resourceId);
 };

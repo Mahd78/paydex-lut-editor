@@ -1,34 +1,18 @@
 #include <windows.h>
 
-// Application icon
-IDI_APPLICATION ICON "../paydex.ico"
+// Icon
+IDI_ICON1               ICON                    "../paydex.ico"
 
-// Version information
-VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
-FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
-FILEFLAGS 0x0L
-FILEOS VOS__WINDOWS32
-FILETYPE VFT_APP
-FILESUBTYPE VFT2_UNKNOWN
-BEGIN
-    BLOCK "StringFileInfo"
-    BEGIN
-        BLOCK "040904b0"
-        BEGIN
-            VALUE "CompanyName", "Paydex"
-            VALUE "FileDescription", "Paydex LUT Editor"
-            VALUE "FileVersion", "1.0.0.0"
-            VALUE "InternalName", "paydex-lut-editor"
-            VALUE "LegalCopyright", "Copyright (C) 2025"
-            VALUE "OriginalFilename", "paydex-lut-editor.exe"
-            VALUE "ProductName", "Paydex LUT Editor"
-            VALUE "ProductVersion", "1.0.0.0"
-        END
-    END
-    BLOCK "VarFileInfo"
-    BEGIN
-        VALUE "Translation", 0x409, 1200
-    END
-END
+// Resource IDs for embedded files
+#define IDR_MAPPINGS_1X3        101
+#define IDR_MAPPINGS_5X16       102
+#define IDR_MAPPINGS_8X23       103
+#define IDR_DEBUGSHINE_JSON     104
+#define IDR_DEBUGSHINE_EXR      105
+
+// Embedding the files as RCDATA (Raw Data)
+IDR_MAPPINGS_1X3        RCDATA                  "../mappings/mappings_1x3.json"
+IDR_MAPPINGS_5X16       RCDATA                  "../mappings/mappings_5x16.json"
+IDR_MAPPINGS_8X23       RCDATA                  "../mappings/mappings_8x23.json"
+IDR_DEBUGSHINE_JSON     RCDATA                  "../mappings/debugshine.json"
+IDR_DEBUGSHINE_EXR      RCDATA                  "../mappings/debugshine.exr"
