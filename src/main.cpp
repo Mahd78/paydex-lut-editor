@@ -27,35 +27,6 @@ std::string getExecutableDir()
     return std::filesystem::path(buffer).parent_path().string();
 }
 
-void migratePresetsFile()
-{
-    std::string exeDir = getExecutableDir();
-    std::string oldPresetsPath = exeDir + "\\row_presets.json";
-    std::string newPresetsPath = WindowConfig::getRowPresetsConfigFilePath();
-    std::string newConfigDir = std::filesystem::path(newPresetsPath).parent_path().string();
-
-    if (std::filesystem::exists(oldPresetsPath))
-    {
-        if (!std::filesystem::exists(newPresetsPath))
-        {
-            try
-            {
-                // Ensure the new directory exists
-                if (!std::filesystem::exists(newConfigDir))
-                {
-                    std::filesystem::create_directories(newConfigDir);
-                }
-                std::filesystem::rename(oldPresetsPath, newPresetsPath);
-                LOG_INFO("Migrated row_presets.json to new location: " + newPresetsPath);
-            }
-            catch (const std::filesystem::filesystem_error& e)
-            {
-                LOG_ERROR("Failed to migrate row_presets.json: " + std::string(e.what()));
-            }
-        }
-    }
-}
-
 int main(int argc, char* argv[])
 {
     // Note: Console output removed to prevent console window from appearing
@@ -67,8 +38,6 @@ int main(int argc, char* argv[])
         // -----------------------------
         Logger::getInstance().initialize("lut_editor.log");
         LOG_INFO("LUT Editor application starting");
-
-        migratePresetsFile();
 
         // -----------------------------
         // SDL + OpenGL init
