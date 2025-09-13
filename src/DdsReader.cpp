@@ -191,7 +191,7 @@ bool DdsReader::load(const std::string& path,
                             
                             // Use half_float::half::from_bits() to interpret the raw uint16_t data
                             // as a half-precision float, which is then converted to a standard float.
- lut[row][col].r = *reinterpret_cast<half_float::half*>(&half_pixel[0]);
+                            lut[row][col].r = *reinterpret_cast<half_float::half*>(&half_pixel[0]);
                             lut[row][col].g = *reinterpret_cast<half_float::half*>(&half_pixel[1]);
                             lut[row][col].b = *reinterpret_cast<half_float::half*>(&half_pixel[2]);
                             lut[row][col].a = *reinterpret_cast<half_float::half*>(&half_pixel[3]);
