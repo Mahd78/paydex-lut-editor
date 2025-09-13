@@ -1,6 +1,8 @@
 #include "LutEditor.h"
 #include "Logger.h"
 #include "WindowConfig.h"
+#include <string>
+#include <ShlObj.h> // For SHGetFolderPathA
 
 #include <SDL.h>
 #include <SDL_opengl.h>
@@ -162,12 +164,31 @@ int main(int argc, char* argv[])
         }
         LOG_INFO("LUT Editor initialized successfully");
 
-        // Set ini file path to executable directory to ensure consistent location
-        // regardless of how the program is launched (e.g., via command line)
-        std::string exeDir = editor.getExecutableDir();
-        std::string iniFilePath = exeDir + "/imgui.ini";
-        io.IniFilename = strdup(iniFilePath.c_str());
-        LOG_INFO("ImGui ini file set to: " + iniFilePath);
+        static char ini_path[MAX_PATH];
+        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, ini_path)))
+        {
+            LOG_INFO(std::string("1. Initial local appdata path: ") + ini_path);
+
+            strcat_s(ini_path, "\\PaydexLutEditor");
+            LOG_INFO(std::string("2. Appending folder name: ") + ini_path);
+
+            if (CreateDirectoryA(ini_path, NULL) || GetLastError() == ERROR_ALREADY_EXISTS)
+            {
+                LOG_INFO("3. Directory created or already exists.");
+                strcat_s(ini_path, "\\imgui.ini");
+                LOG_INFO(std::string("4. Appending file name: ") + ini_path);
+                io.IniFilename = ini_path;
+            }
+            else
+            {
+                LOG_ERROR(std::string("3. Error creating directory: ") + std::to_string(GetLastError()));
+            }
+        }
+        else
+        {
+            LOG_ERROR("Error getting local appdata path.");
+        }
+        LOG_INFO(std::string("5. Final IniFilename set to: ") + (io.IniFilename ? io.IniFilename : "nullptr"));
 
         // -----------------------------
         // Main loop
@@ -292,13 +313,6 @@ int main(int argc, char* argv[])
         LOG_INFO("Cleaning up");
         ImGui_ImplOpenGL3_Shutdown();
         ImGui_ImplSDL2_Shutdown();
-        
-        // Free the memory allocated for the ini filename
-        if (io.IniFilename != nullptr)
-        {
-            free((void*)io.IniFilename);
-            io.IniFilename = nullptr;
-        }
         
         ImGui::DestroyContext();
 
