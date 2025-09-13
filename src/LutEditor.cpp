@@ -1042,7 +1042,9 @@ bool LutEditor::drawColorPickerControlWithUndo(const std::string& label, LUTEntr
     ImGui::Text("%s", label.c_str());
     if (!colMapping.description.empty())
     {
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", colMapping.description.c_str());
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.7f, 0.7f, 0.7f, 1.0f));
+        ImGui::TextWrapped("%s", colMapping.description.c_str());
+        ImGui::PopStyleColor();
     }
 
     bool changed = false;
@@ -1221,7 +1223,9 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
             const auto& colMapping = columnMappings.at(colDisplayNum);
             if (!colMapping.description.empty())
             {
-                ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.7f, 0.7f, 0.7f, 1.0f));
+                ImGui::TextWrapped("%s", colMapping.description.c_str());
+                ImGui::PopStyleColor();
             }
         }
         
@@ -1336,7 +1340,9 @@ void LutEditor::showGrid()
                     const auto& colMapping = columnMappings.at(columnNum);
                     if (!colMapping.description.empty())
                     {
-                        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.7f, 0.7f, 0.7f, 1.0f));
+                        ImGui::TextWrapped("%s", colMapping.description.c_str());
+                        ImGui::PopStyleColor();
                     }
                 }
                 
