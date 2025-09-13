@@ -64,6 +64,9 @@ public:
     // Helper to get exe location
     std::string getExecutableDir();
 
+    // Get file name for window name
+    std::string getCurrentFileName() const;
+
 private:
     LUTGrid lut;
     LUTDimensions dimensions;

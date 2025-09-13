@@ -200,22 +200,24 @@ int main(int argc, char* argv[])
             // Draw editor
             editor.draw();
 
+            // Change window title
+            std::string fileName = editor.getCurrentFileName();
+            if (!fileName.empty())
+            {
+                std::string title = fileName + " - Paydex";
+                SDL_SetWindowTitle(window, title.c_str());
+            }
+            else
+            {
+                SDL_SetWindowTitle(window, "Paydex LUT Editor");
+            }
+
             // Rendering
             ImGui::Render();
             glViewport(0, 0, (int)io.DisplaySize.x, (int)io.DisplaySize.y);
             glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-
-            // Multi-viewport support disabled for now
-            // if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-            // {
-            //     SDL_Window* backup_current_window = SDL_GL_GetCurrentWindow();
-            //     SDL_GLContext backup_current_context = SDL_GL_GetCurrentContext();
-            //     ImGui::UpdatePlatformWindows();
-            //     ImGui::RenderPlatformWindowsDefault();
-            //     SDL_GL_MakeCurrent(backup_current_window, backup_current_context);
-            // }
 
             SDL_GL_SwapWindow(window);
         }

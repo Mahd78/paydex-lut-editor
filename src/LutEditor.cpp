@@ -3090,3 +3090,17 @@ bool LutEditor::replaceFileWithDebugLut()
     }
     return success;
 }
+
+std::string LutEditor::getCurrentFileName() const
+{
+    if (currentExrPath.empty())
+    {
+        return "";
+    }
+    size_t lastSlash = currentExrPath.find_last_of("/\\");
+    if (lastSlash != std::string::npos)
+    {
+        return currentExrPath.substr(lastSlash + 1);
+    }
+    return currentExrPath;
+}
