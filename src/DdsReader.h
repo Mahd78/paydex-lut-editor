@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LutTypes.h"
+#include "Logger.h" // Include the logger
 #include <string>
 
 class DdsReader
