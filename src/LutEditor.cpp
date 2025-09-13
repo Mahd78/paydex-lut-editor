@@ -1039,6 +1039,22 @@ bool LutEditor::drawChannelControlWithUndo(const std::string& label, float& valu
 // Draw color picker control with undo recording
 bool LutEditor::drawColorPickerControlWithUndo(const std::string& label, LUTEntry& entry, const ColumnMapping& colMapping, int row, int col)
 {
+    // Determine if the color picker will be shown
+    bool hasR = colMapping.channels.count("R") && colMapping.channels.at("R").type != "disabled";
+    bool hasG = colMapping.channels.count("G") && colMapping.channels.at("G").type != "disabled";
+    bool hasB = colMapping.channels.count("B") && colMapping.channels.at("B").type != "disabled";
+    bool hasA = colMapping.channels.count("A") && colMapping.channels.at("A").type != "disabled";
+    bool showColorPicker = hasR && hasG && hasB &&
+                           colMapping.channels.at("R").type == "slider" &&
+                           colMapping.channels.at("G").type == "slider" &&
+                           colMapping.channels.at("B").type == "slider";
+
+    // Set wrap position before drawing text if the color picker is present
+    if (showColorPicker)
+    {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - 60.0f); // 50 for button + 10 for spacing
+    }
+
     ImGui::Text("%s", label.c_str());
     if (!colMapping.description.empty())
     {
@@ -1047,23 +1063,20 @@ bool LutEditor::drawColorPickerControlWithUndo(const std::string& label, LUTEntr
         ImGui::PopStyleColor();
     }
 
+    if (showColorPicker)
+    {
+        ImGui::PopTextWrapPos();
+    }
+
+
     bool changed = false;
     LUTEntry oldEntry = entry;
 
     // Create a color picker for RGB channels
     float color[4] = { entry.r, entry.g, entry.b, entry.a };
 
-    // Determine which channels are actually used for color
-    bool hasR = colMapping.channels.count("R") && colMapping.channels.at("R").type != "disabled";
-    bool hasG = colMapping.channels.count("G") && colMapping.channels.at("G").type != "disabled";
-    bool hasB = colMapping.channels.count("B") && colMapping.channels.at("B").type != "disabled";
-    bool hasA = colMapping.channels.count("A") && colMapping.channels.at("A").type != "disabled";
-
     // Only show color picker if we have RGB channels that are sliders
-    if (hasR && hasG && hasB &&
-        colMapping.channels.at("R").type == "slider" &&
-        colMapping.channels.at("G").type == "slider" &&
-        colMapping.channels.at("B").type == "slider")
+    if (showColorPicker)
     {
         ImGui::SameLine(ImGui::GetContentRegionAvail().x - 29);
 
