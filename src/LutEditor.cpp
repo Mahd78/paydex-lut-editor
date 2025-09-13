@@ -1316,6 +1316,7 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
     else
     {
         ImGui::Text("%s:", label.c_str());
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x);
         
         // Show column description if available (only for columns)
         if (mappingsLoaded && columnMappings.count(colDisplayNum) && isRowGrouping)
@@ -1328,6 +1329,8 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
                 ImGui::PopStyleColor();
             }
         }
+
+        ImGui::PopTextWrapPos();
         
         // Draw individual channel controls
         float* values[4] = {&entry.r, &entry.g, &entry.b, &entry.a};
