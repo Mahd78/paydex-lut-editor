@@ -1042,138 +1042,63 @@ bool LutEditor::drawColorPickerControlWithUndo(const std::string& label, LUTEntr
     ImGui::Text("%s", label.c_str());
     if (!colMapping.description.empty())
     {
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),"%s", colMapping.description.c_str());
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", colMapping.description.c_str());
     }
-    
+
     bool changed = false;
     LUTEntry oldEntry = entry;
-    
+
     // Create a color picker for RGB channels
-    float color[4] = {entry.r, entry.g, entry.b, entry.a};
-    
+    float color[4] = { entry.r, entry.g, entry.b, entry.a };
+
     // Determine which channels are actually used for color
     bool hasR = colMapping.channels.count("R") && colMapping.channels.at("R").type != "disabled";
     bool hasG = colMapping.channels.count("G") && colMapping.channels.at("G").type != "disabled";
     bool hasB = colMapping.channels.count("B") && colMapping.channels.at("B").type != "disabled";
     bool hasA = colMapping.channels.count("A") && colMapping.channels.at("A").type != "disabled";
-    
+
     // Only show color picker if we have RGB channels that are sliders
-    if (hasR && hasG && hasB && 
+    if (hasR && hasG && hasB &&
         colMapping.channels.at("R").type == "slider" &&
         colMapping.channels.at("G").type == "slider" &&
         colMapping.channels.at("B").type == "slider")
     {
-        ImGui::Text("Color Picker:");
-        
-        // Determine the range for the color picker (most color columns use 0-1)
-        float minVal = colMapping.channels.at("R").min;
-        float maxVal = colMapping.channels.at("R").max;
-        
-        // Normalize color values to 0-1 range for the color picker
-        float normalizedColor[4] = {
-            (color[0] - minVal) / (maxVal - minVal),
-            (color[1] - minVal) / (maxVal - minVal),
-            (color[2] - minVal) / (maxVal - minVal),
-            hasA ? (color[3] - colMapping.channels.at("A").min) / (colMapping.channels.at("A").max - colMapping.channels.at("A").min) : 1.0f
-        };
-        
-        // Clamp to 0-1 range
-        for (int i = 0; i < 4; i++)
+        ImGui::SameLine(ImGui::GetContentRegionAvail().x - 29);
+
+        // Adjust vertical position to align better with the text
+        float initial_y = ImGui::GetCursorPosY();
+        ImGui::SetCursorPosY(initial_y - ImGui::GetStyle().FramePadding.y - 20);
+
+        if (ImGui::ColorButton("##color_button", ImVec4(entry.r, entry.g, entry.b, entry.a), 0, ImVec2(40, 40)))
         {
-            normalizedColor[i] = std::max(0.0f, std::min(1.0f, normalizedColor[i]));
+            ImGui::OpenPopup("color_picker_popup");
         }
-        
-        ImGuiColorEditFlags flags = ImGuiColorEditFlags_None;
-        // Don't show alpha picker if alpha channel is disabled or not present
-        if (!hasA || colMapping.channels.at("A").type == "disabled")
+
+        if (ImGui::BeginPopup("color_picker_popup"))
         {
-            flags |= ImGuiColorEditFlags_NoAlpha;
-        }
-        
-        std::string colorPickerLabel = "##colorpicker_" + label;
-        std::string colorPickerKey = std::to_string(row) + "_" + std::to_string(col) + "_colorpicker";
-        
-        // Use static maps to track per-color-picker state
-        static std::map<std::string, LUTEntry> originalColorValues;
-        static std::map<std::string, bool> colorPickerActiveStates;
-        static std::map<std::string, bool> wasColorPickerActiveLastFrame;
-        
-        // Store the original value BEFORE drawing the color picker if we're not already editing
-        bool wasActiveBefore = wasColorPickerActiveLastFrame[colorPickerKey];
-        if (!colorPickerActiveStates[colorPickerKey])
-        {
-            originalColorValues[colorPickerKey] = entry;
-        }
-        
-        bool colorPickerChanged = ImGui::ColorEdit4(colorPickerLabel.c_str(), normalizedColor, flags);
-        bool colorPickerActive = ImGui::IsItemActive();
-        
-        // Check if we're starting to edit this color picker (transition from inactive to active)
-        if (colorPickerActive && !wasActiveBefore && !colorPickerActiveStates[colorPickerKey])
-        {
-            // We already stored the original value above, just mark as editing
-            colorPickerActiveStates[colorPickerKey] = true;
-            LOG_INFO("DEBUG: Started editing color picker " + colorPickerKey + " - stored original value");
-        }
-        
-        // Update the tracking state for next frame
-        wasColorPickerActiveLastFrame[colorPickerKey] = colorPickerActive;
-        
-        if (colorPickerChanged)
-        {
-            // Convert back to the original range
-            LUTEntry newEntry = entry;
-            newEntry.r = normalizedColor[0] * (maxVal - minVal) + minVal;
-            newEntry.g = normalizedColor[1] * (maxVal - minVal) + minVal;
-            newEntry.b = normalizedColor[2] * (maxVal - minVal) + minVal;
-            
-            if (hasA && colMapping.channels.at("A").type != "disabled")
+            ImGuiColorEditFlags picker_flags = ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoSmallPreview;
+             if (!hasA || colMapping.channels.at("A").type == "disabled")
             {
-                float aMin = colMapping.channels.at("A").min;
-                float aMax = colMapping.channels.at("A").max;
-                newEntry.a = normalizedColor[3] * (aMax - aMin) + aMin;
+                picker_flags |= ImGuiColorEditFlags_NoAlpha;
             }
-            
-            // Apply the change directly without recording undo yet
-            lut[row][col] = newEntry;
-            entry = newEntry;
-            changed = true;
-        }
-        
-        // Check if we finished editing this color picker (transition from active to inactive)
-        if (!colorPickerActive && colorPickerActiveStates[colorPickerKey])
-        {
-            LOG_INFO("DEBUG: Color picker " + colorPickerKey + " deactivated after edit - checking for changes");
-            
-            // Check if the value actually changed
-            LUTEntry originalValue = originalColorValues[colorPickerKey];
-            LUTEntry currentValue = entry;
-            
-            if (originalValue.r != currentValue.r || originalValue.g != currentValue.g || 
-                originalValue.b != currentValue.b || originalValue.a != currentValue.a)
+
+            if (ImGui::ColorPicker4("##picker", color, picker_flags))
             {
-                LOG_INFO("DEBUG: Color value changed - recording undo");
-                
-                // Record the change
-                recordPixelChange(row, col, originalValue, currentValue, "Color Picker Change");
+                if (color[0] != entry.r || color[1] != entry.g || color[2] != entry.b || (hasA && color[3] != entry.a))
+                {
+                    LUTEntry newEntry = { color[0], color[1], color[2], hasA ? color[3] : entry.a };
+                    setPixelValue(row, col, newEntry, "Color Picker");
+                    changed = true;
+                }
             }
-            else
-            {
-                LOG_INFO("DEBUG: No color change detected");
-            }
-            
-            // Reset editing state for this color picker
-            colorPickerActiveStates[colorPickerKey] = false;
-            originalColorValues.erase(colorPickerKey);
+            ImGui::EndPopup();
         }
-        
-        ImGui::Text("Individual Channel Controls:");
     }
-    
+
     // Always show individual channel controls as well
-    float* values[4] = {&entry.r, &entry.g, &entry.b, &entry.a};
-    const char* channels[4] = {"R", "G", "B", "A"};
-    
+    float* values[4] = { &entry.r, &entry.g, &entry.b, &entry.a };
+    const char* channels[4] = { "R", "G", "B", "A" };
+
     for (int c = 0; c < 4; c++)
     {
         if (colMapping.channels.count(channels[c]))
@@ -1184,20 +1109,8 @@ bool LutEditor::drawColorPickerControlWithUndo(const std::string& label, LUTEntr
                 changed = true;
             }
         }
-        else
-        {
-            float oldValue = *values[c];
-            if (ImGui::SliderFloat(channels[c], values[c], 0.0f, 1.0f, "%.3f"))
-            {
-                if (*values[c] != oldValue)
-                {
-                    setPixelChannel(row, col, c, *values[c], "Change " + std::string(channels[c]));
-                    changed = true;
-                }
-            }
-        }
     }
-    
+
     return changed;
 }
 
