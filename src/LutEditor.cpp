@@ -2723,6 +2723,11 @@ void LutEditor::saveRowAsPreset(int row)
         return;
     }
 
+    if (!exrLoaded) {
+        LOG_WARNING("No LUT loaded for preset save: " + presetNameStr);
+        return;
+    }
+
     // Copy the row data
     std::vector<LUTEntry> rowData;
     for (int col = 0; col < dimensions.cols; col++)
