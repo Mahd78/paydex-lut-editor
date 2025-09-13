@@ -910,7 +910,13 @@ void LutEditor::showScratchPixelWindowUI()
         return;
 
     ImGui::Begin("Scratch Pixel", &showScratchPixelWindow, ImGuiWindowFlags_AlwaysAutoResize);
-    ImGui::Text("Use 'Right Click' in the pixel grid to paste this color.");
+    ImGui::Text("'Right Click' in the pixel grid pastes this color.");
+
+    // Display a color preview square
+    ImVec4 colorVec(scratchPixel.r, scratchPixel.g, scratchPixel.b, scratchPixel.a);
+    float width = ImGui::GetContentRegionAvail().x;
+    ImGui::ColorButton("Current Color Preview", colorVec, ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoPicker, ImVec2(width, 60));
+    ImGui::Separator();
 
     float color[4] = { scratchPixel.r, scratchPixel.g, scratchPixel.b, scratchPixel.a };
     if (ImGui::ColorPicker4("##picker", color, ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoSmallPreview))
