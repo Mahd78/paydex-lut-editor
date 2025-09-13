@@ -81,3 +81,9 @@ if(WIN32)
     # Create a resource file for the icon
     configure_file(${CMAKE_SOURCE_DIR}/paydex.ico ${CMAKE_BINARY_DIR}/paydex.ico COPYONLY)
 endif()
+
+add_custom_command(
+    TARGET paydex-lut-editor POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E remove $<TARGET_FILE:imgui>
+    COMMENT "Deleting intermediate imgui.lib"
+)
