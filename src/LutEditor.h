@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LutTypes.h"
+#include "UpdateChecker.h"
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -40,6 +41,7 @@ class LutEditor
 {
 public:
     LutEditor();
+    ~LutEditor();
 
     bool loadEXR(const std::string& path);
     bool loadDDS(const std::string& path);
@@ -267,5 +269,9 @@ private:
 
     std::string droppedFilePath;
     bool showConfirmationModal = false;
+    
     std::vector<char> loadResource(int resourceId);
+    
+    UpdateChecker updateChecker_;
+    bool showUpdatePopup_;
 };

@@ -17,6 +17,7 @@
 #include <windows.h>
 #include <io.h>
 #include <fcntl.h>
+#include <shellapi.h>
 #endif
 
 // Function to get the directory where the executable is located

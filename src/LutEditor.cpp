@@ -30,6 +30,7 @@
 // Constructor
 // ------------------------------------------------------------
 LutEditor::LutEditor()
+    : updateChecker_("paytonrog", "paydex-lut-editor", "1.2"), showUpdatePopup_(false)
 {
     // Initialize with default dimensions
     dimensions.rows = 8;
@@ -62,6 +63,13 @@ LutEditor::LutEditor()
 
     // Initialize scratch pixel
     scratchPixel = {1.0f, 1.0f, 1.0f, 1.0f}; // Default to white
+
+    updateChecker_.checkForUpdates();
+}
+
+LutEditor::~LutEditor()
+{
+    
 }
 
 // ------------------------------------------------------------
@@ -444,6 +452,39 @@ void LutEditor::draw()
         
         ImGui::EndPopup();
     }
+
+        if (updateChecker_.isUpdateAvailable() && !showUpdatePopup_)
+        {
+            showUpdatePopup_ = true;
+            ImGui::OpenPopup("Update Available");
+        }
+
+        if (ImGui::BeginPopupModal("Update Available", NULL, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::Text("A new version of the LUT Editor is available!");
+            ImGui::Text("Current version: 1.2");
+            ImGui::Text("Latest version: %s", updateChecker_.getLatestVersion().c_str());
+            ImGui::Separator();
+
+            if (ImGui::Button("Go to Download Page", ImVec2(120, 0)))
+            {
+                // Open the release URL in the default browser
+                #ifdef _WIN32
+                ShellExecuteA(NULL, "open", updateChecker_.getReleaseUrl().c_str(), NULL, NULL, SW_SHOWNORMAL);
+                #endif
+                ImGui::CloseCurrentPopup();
+                showUpdatePopup_ = false;
+            }
+
+            ImGui::SameLine();
+            if (ImGui::Button("Close", ImVec2(120, 0)))
+            {
+                ImGui::CloseCurrentPopup();
+                showUpdatePopup_ = false;
+            }
+            ImGui::EndPopup();
+        }
+    
 
     ImGui::Begin("Value Editor");
 

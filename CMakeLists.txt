@@ -17,6 +17,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(OpenEXR REQUIRED)
 find_package(SDL2 REQUIRED)
 find_package(OpenGL REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
+find_package(cpr CONFIG REQUIRED)
 
 # ImGui doesn’t usually come with CMake config, so we’ll add it manually
 # Assume ImGui sources are in external/imgui/
@@ -47,6 +49,7 @@ set(SOURCES
     src/DdsReader.cpp
     src/FileDialog.cpp
     src/Logger.cpp
+    src/UpdateChecker.cpp
 )
 
 # Add Windows resource file for icon
@@ -65,6 +68,7 @@ target_link_libraries(paydex-lut-editor
     SDL2::SDL2
     OpenGL::GL
     nlohmann_json::nlohmann_json
+    cpr::cpr
 )
 
 # On Windows, set the subsystem to Windows to prevent console window from appearing
