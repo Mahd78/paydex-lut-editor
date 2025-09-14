@@ -1,7 +1,8 @@
 #include "UpdateChecker.h"
+#include "Logger.h"
 #include <cpr/cpr.h>
 #include <nlohmann/json.hpp>
-#include "Logger.h"
+
 
 UpdateChecker::UpdateChecker(const std::string& owner, const std::string& repo, const std::string& currentVersion)
     : owner_(owner), repo_(repo), currentVersion_(currentVersion), updateAvailable_(false)
