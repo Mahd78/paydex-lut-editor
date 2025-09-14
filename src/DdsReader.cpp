@@ -171,7 +171,10 @@ bool DdsReader::load(const std::string& path,
                     Logger::getInstance().info("Reading R32G32B32A32_FLOAT data.");
                     for (int row = 0; row < dimensions.rows; ++row) {
                         for (int col = 0; col < dimensions.cols; ++col) {
-                            file.read(reinterpret_cast<char*>(&lut[row][col]), sizeof(LUTEntry));
+                            file.read(reinterpret_cast<char*>(&lut[row][col].r), sizeof(float));
+                            file.read(reinterpret_cast<char*>(&lut[row][col].g), sizeof(float));
+                            file.read(reinterpret_cast<char*>(&lut[row][col].b), sizeof(float));
+                            file.read(reinterpret_cast<char*>(&lut[row][col].a), sizeof(float));
                         }
                     }
                     break;
