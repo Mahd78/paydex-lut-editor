@@ -16,12 +16,13 @@ A modding tool for Helldivers 2 that allows you to edit Look-Up Tables (LUTs) to
 * **Row Presets**: Save and apply row data across different LUTs.
 * **Mappings**: The tool supports the three most common LUT types, including `Material`, `Secondary Cape`, and `Pattern`. (We need more research on these mappings. Got info? Let us know!)
 * **Debug LUT**: You can use the debug LUT when externally editing via Blender in order to apply a bunch of rainbow vomit to your model to determine where each LUT row will apply.
+* **Scratch Pixel**: Use this to find the exact right color you want, then apply it to the grid however you'd like.
 
 ---
 
 ## Installing
 
-Grab the latest versions from the Releases section, extract, then open the .exe file.
+Grab the latest versions from the Releases section and open the .exe file.
 
 ---
 
@@ -36,29 +37,29 @@ This project uses **CMake** for its build system.
 * OpenEXR library
 * SDL2 library
 * OpenGL library
+* cpr
 * nlohmann/json library
 
-### Build Steps
+### Build Steps (Windows)
 
 1.  Clone the repository and its submodules (if any).
 2.  Navigate to the project root in your terminal.
 3.  Run CMake to configure the build. You may need to specify the path to your vcpkg toolchain file if you are using it.
-    ```bash
-    cmake -S . -B build
+    ```
+    & cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=C:\vcpkg\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows-static
     ```
 4.  Build the project.
-    ```bash
-    cmake --build build
+    ```
+    & cmake --build . --config Release
     ```
     This will create the executable `paydex-lut-editor` in your `build` directory.
-5.  Add the files "debugshine.exr", "debugshine.json", and the three "mappings_YxZ.json" files to the build directory.
 
 ---
 
-## Other Usage
+## Other Stuff
 
 ### Command Line
 You can launch the application by providing an optional path to an `.exr` file as a command-line argument to automatically load it. This means you can use Blender's "Open in External Editor" feature for LUTs.
 
-### Edit Mappings
-The text that shows up in the editor is controlled by JSON mapping files. These files map, for example, pixel 1 in each row to be a color picker as that column controls color. Each pixel is individually mapped. You may change the files in your installation of Paydex if you do uncover new information that we didn't know while making this. Please let us know about it and we'll officially add it!
+### Mappings
+The text that shows up in the editor is controlled by JSON mapping files. These files map, for example, pixel 1 in each row to be a color picker as that column controls color. Each pixel is individually mapped. Please let us know about new information you uncover and we'll officially add it!
