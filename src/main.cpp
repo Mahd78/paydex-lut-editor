@@ -28,6 +28,66 @@ std::string getExecutableDir()
     return std::filesystem::path(buffer).parent_path().string();
 }
 
+void SetupImGuiConfig()
+{
+    static char ini_path[MAX_PATH];
+    if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, ini_path)))
+    {
+        LOG_INFO(std::string("1. Initial local appdata path: ") + ini_path);
+
+        strcat_s(ini_path, "\\PaydexLutEditor");
+        LOG_INFO(std::string("2. Appending folder name: ") + ini_path);
+
+        if (CreateDirectoryA(ini_path, NULL) || GetLastError() == ERROR_ALREADY_EXISTS)
+        {
+            LOG_INFO("3. Directory created or already exists.");
+            strcat_s(ini_path, "\\imgui.ini");
+            LOG_INFO(std::string("4. Appending file name: ") + ini_path);
+            ImGui::GetIO().IniFilename = ini_path;
+
+            // Check if imgui.ini exists, if not, create it from a template
+            std::ifstream f(ini_path);
+            if (!f.good()) {
+                LOG_INFO("imgui.ini not found. Creating a template.");
+                std::ofstream templateFile(ini_path);
+                if (templateFile.is_open()) {
+                    templateFile << "[Window][Debug##Default]\n";
+                    templateFile << "Pos=60,60\n";
+                    templateFile << "Size=400,400\n\n";
+                    templateFile << "[Window][Value Editor]\n";
+                    templateFile << "Pos=0,1\n";
+                    templateFile << "Size=509,802\n\n";
+                    templateFile << "[Window][Options]\n";
+                    templateFile << "Pos=509,362\n";
+                    templateFile << "Size=552,441\n\n";
+                    templateFile << "[Window][Row Presets]\n";
+                    templateFile << "Pos=1061,362\n";
+                    templateFile << "Size=318,441\n\n";
+                    templateFile << "[Window][Scratch Pixel]\n";
+                    templateFile << "Pos=1379,1\n";
+                    templateFile << "Size=368,554\n\n";
+                    templateFile << "[Window][Pixel Grid]\n";
+                    templateFile << "Pos=509,1\n";
+                    templateFile << "Size=870,361\n";
+                    templateFile.close();
+                    LOG_INFO("Template imgui.ini created successfully.");
+                } else {
+                    LOG_ERROR("Failed to create template imgui.ini.");
+                }
+            }
+        }
+        else
+        {
+            LOG_ERROR(std::string("3. Error creating directory: ") + std::to_string(GetLastError()));
+        }
+    }
+    else
+    {
+        LOG_ERROR("Error getting local appdata path.");
+    }
+    LOG_INFO(std::string("5. Final IniFilename set to: ") + (ImGui::GetIO().IniFilename ? ImGui::GetIO().IniFilename : "nullptr"));
+}
+
 int main(int argc, char* argv[])
 {
     // Note: Console output removed to prevent console window from appearing
@@ -133,6 +193,8 @@ int main(int argc, char* argv[])
             editor.loadEXR(argv[1]);  // load EXR if given as argument
         }
         LOG_INFO("LUT Editor initialized successfully");
+
+        SetupImGuiConfig();
 
         static char ini_path[MAX_PATH];
         if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, ini_path)))

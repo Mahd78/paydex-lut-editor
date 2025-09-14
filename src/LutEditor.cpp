@@ -466,7 +466,7 @@ void LutEditor::draw()
         ImGui::Text("Latest version: %s", updateChecker_.getLatestVersion().c_str());
         ImGui::Separator();
 
-        if (ImGui::Button("Go to Download Page", ImVec2(120, 0)))
+        if (ImGui::Button("Github Page", ImVec2(120, 0)))
         {
             #ifdef _WIN32
             ShellExecuteA(NULL, "open", updateChecker_.getReleaseUrl().c_str(), NULL, NULL, SW_SHOWNORMAL);
