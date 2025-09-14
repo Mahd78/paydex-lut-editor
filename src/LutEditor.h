@@ -274,4 +274,5 @@ private:
     
     UpdateChecker updateChecker_;
     bool showUpdatePopup_;
+    bool updateNotificationShown_; 
 };
