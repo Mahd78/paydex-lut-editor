@@ -23,8 +23,38 @@ WindowState WindowConfig::loadWindowState()
     std::ifstream file(configPath);
     if (!file.is_open())
     {
-        LOG_INFO("No window config file found, using defaults: " + configPath);
-        return getDefaultWindowState();
+        LOG_INFO("No window config file found, creating a default one: " + configPath);
+        
+        // Create and write the default configuration
+        std::ofstream outFile(configPath);
+        if (outFile.is_open())
+        {
+            nlohmann::json defaultConfig = {
+                {"fontSize", 22.0},
+                {"height", 805},
+                {"maximized", false},
+                {"showPixelGrid", true},
+                {"showRowPresets", true},
+                {"showScratchPixel", true},
+                {"width", 1746},
+                {"x", 525},
+                {"y", 346}
+            };
+            outFile << defaultConfig.dump(4);
+            outFile.close();
+        }
+        else
+        {
+            LOG_ERROR("Failed to create default window config file.");
+        }
+        
+        // Re-open the file to read the newly created defaults
+        file.open(configPath);
+        if (!file.is_open())
+        {
+            LOG_ERROR("Failed to open the newly created config file. Using hardcoded defaults.");
+            return getDefaultWindowState();
+        }
     }
     
     try
