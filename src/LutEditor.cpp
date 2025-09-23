@@ -727,7 +727,7 @@ void LutEditor::showOptionsWindow()
         ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Press Ctrl+S to quick save");
         
 
-        if (ImGui::Button("Save as EXR"))
+        if (ImGui::Button("Export as EXR"))
         {
             // Use Windows file dialog for saving EXR
             std::vector<FileDialog::Filter> filters = {
@@ -767,7 +767,7 @@ void LutEditor::showOptionsWindow()
             }
         }
         ImGui::SameLine();
-        if (ImGui::Button("Save as DDS"))
+        if (ImGui::Button("Export as DDS"))
         {
             // Use Windows file dialog for saving DDS
             std::vector<FileDialog::Filter> filters = {
