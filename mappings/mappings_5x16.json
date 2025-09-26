@@ -91,13 +91,13 @@
       }
     },
     "10": {
-      "name": "Bumpmap Fold Paint",
-      "description": "Paints bumpmap within cape folds",
+      "name": "Icon & Bumpmap Effects (Layer 2)",
+      "description": "Affects icons and bumpmaps",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Paints bumpmap in folds. Color from column 3 of primary LUT"}
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Decal strength/bumpmap effect. 1 = sticker-like. Negative = color inversion"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Decal transparency. 1 = opaque, lower = base colors bleed through"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Effects strength of gradient over column 4 from primary LUT"},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Effects strength of gradient over column 5 from primary LUT"}
       }
     },
     "11": {
@@ -121,13 +121,13 @@
       }
     },
     "13": {
-      "name": "Unknown Column 13",
-      "description": "Further testing required",
+      "name": "Icon & Bumpmap Effects (Layer 3)",
+      "description": "Affects icons and bumpmaps",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Decal strength/bumpmap effect. 1 = sticker-like. Negative = color inversion"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Decal transparency. 1 = opaque, lower = base colors bleed through"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown. Further testing required."},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown. Further testing required."}
       }
     },
     "14": {
@@ -151,13 +151,13 @@
       }
     },
     "16": {
-      "name": "Unknown Column 16",
-      "description": "Further testing required",
+      "name": "Icon & Bumpmap Effects (Layer 4)",
+      "description": "Affects icons and bumpmaps",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": {"type": "slider", "min": -25, "max": 25, "description": "Decal strength/bumpmap effect. 1 = sticker-like. Negative = color inversion"},
+        "G": {"type": "slider", "min": -25, "max": 25, "description": "Decal transparency. 1 = opaque, lower = base colors bleed through"},
+        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown. Further testing required."},
+        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown. Further testing required."}
       }
     }
   }
