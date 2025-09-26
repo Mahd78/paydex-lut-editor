@@ -724,7 +724,7 @@ void LutEditor::showOptionsWindow()
         // Export section
         ImGui::Text("Export:");
         ImGui::Text("Filename: %s", exportFilename.data());
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Press Ctrl+S to quick save");
+        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Press Ctrl+S to quick save (overwrites currently edited file)");
         
 
         if (ImGui::Button("Export as EXR"))
