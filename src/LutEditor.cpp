@@ -30,7 +30,7 @@
 // Constructor
 // ------------------------------------------------------------
 LutEditor::LutEditor()
-    : updateChecker_("paytonrog", "paydex-lut-editor", "1.2"), showUpdatePopup_(false), updateNotificationShown_(false) // Initialize here
+    : updateChecker_("paytonrog", "paydex-lut-editor", "1.2.1"), showUpdatePopup_(false), updateNotificationShown_(false) // Initialize here
 {
     // Initialize with default dimensions
     dimensions.rows = 8;
@@ -462,7 +462,7 @@ void LutEditor::draw()
     if (ImGui::BeginPopupModal("Update Available", NULL, ImGuiWindowFlags_AlwaysAutoResize))
     {
         ImGui::Text("A new version of the LUT Editor is available!");
-        ImGui::Text("Current version: 1.2");
+        ImGui::Text("Current version: 1.2.1");
         ImGui::Text("Latest version: %s", updateChecker_.getLatestVersion().c_str());
         ImGui::Separator();
 
