@@ -30,7 +30,7 @@
 // Constructor
 // ------------------------------------------------------------
 LutEditor::LutEditor()
-    : updateChecker_("paytonrog", "paydex-lut-editor", "1.2.1"), showUpdatePopup_(false), updateNotificationShown_(false) // Initialize here
+    : updateChecker_("paytonrog", "paydex-lut-editor", "1.2.2"), showUpdatePopup_(false), updateNotificationShown_(false) // Initialize here
 {
     // Initialize with default dimensions
     dimensions.rows = 8;
@@ -462,7 +462,7 @@ void LutEditor::draw()
     if (ImGui::BeginPopupModal("Update Available", NULL, ImGuiWindowFlags_AlwaysAutoResize))
     {
         ImGui::Text("A new version of the LUT Editor is available!");
-        ImGui::Text("Current version: 1.2.1");
+        ImGui::Text("Current version: 1.2.2");
         ImGui::Text("Latest version: %s", updateChecker_.getLatestVersion().c_str());
         ImGui::Separator();
 
@@ -1085,9 +1085,6 @@ bool LutEditor::drawChannelControlWithUndo(const std::string& label, float& valu
             // Parse the input text and update the value
             float newValue = std::atof(textBuffers[sliderKey]);
             
-            // Clamp to the mapping range
-            newValue = std::max(mapping.min, std::min(mapping.max, newValue));
-            
             if (newValue != value)
             {
                 // Record the change
@@ -1120,7 +1117,7 @@ bool LutEditor::drawChannelControlWithUndo(const std::string& label, float& valu
                 changed = true;
             }
             
-            // Update text buffer to reflect the clamped value
+            // Update text buffer to reflect the committed value
             snprintf(textBuffers[sliderKey], sizeof(textBuffers[sliderKey]), "%.3f", value);
         }
         

@@ -1,233 +1,233 @@
 {
   "columns": {
     "1": {
-      "name": "Primary Texture Color",
-      "description": "Controls the base color of the texture.",
+      "name": "Primary Color",
+      "description": "RGB is the primary color. Alpha controls special behavior: alpha 1 activates column 13, deactivates column 14, and disables alpha influence on columns 17-21. See Camo Bump Map Mask notes.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
-        "A": {"type": "disabled", "description": "Changes nothing"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Primary color red" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Primary color green" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Primary color blue" },
+        "A": { "type": "dropdown", "options": { "0": "Off/default", "1": "Enable curvature gradient / disable emissive / disable camo alpha masks", "2": "Enable rim-brightening support", "3": "Enable rim-brightening support" }, "description": "Primary alpha mode" }
       }
     },
     "2": {
-      "name": "Bumpmap Texture",
-      "description": "Changes how the texture looks.",
+      "name": "Bump Map Selection & Inversion Controls",
+      "description": "Selects bump map and controls intensity/inversion behavior for columns 4 and 5.",
       "channels": {
-        "R": {"type": "dropdown", "options": {"0": "Flat (dry grime)", "1": "Flat (wet grime)", "2": "Damascus", "3": "Suede (dry grime)", "4": "Suede (wet grime)", "5": "Wall (Bullet Holes)", "6": "Denim", "7": "Corduroy", "8": "Waffle", "9": "Wall (Plaster)", "10": "Wall (Concrete)", "11": "Raincoat", "12": "Wool (Knitted)", "13": "Wool (Woven)", "14": "Scrap Metal", "15": "Leather (Worn)", "16": "Linen", "17": "Linen (Worn)", "18": "Nylon", "19": "Leather (wet grime)", "20": "Leather (dry grime)", "21": "Boulder", "22": "Circuitboard", "23": "Dimpled (Square)", "24": "Vinyl", "25": "Circuitboard (Light)"}, "description": "Texture type"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Depth intensity"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Column 3 intensity"},
-        "A": {"type": "disabled", "description": "Changes nothing"}
+        "R": { "type": "dropdown", "options": { "0": "Flat (dry grime)", "1": "Flat (wet grime)", "2": "Damascus", "3": "Suede (dry grime)", "4": "Suede (wet grime)", "5": "Wall (Bullet Holes)", "6": "Denim", "7": "Corduroy", "8": "Waffle", "9": "Wall (Plaster)", "10": "Wall (Concrete)", "11": "Raincoat", "12": "Wool (Knitted)", "13": "Wool (Woven)", "14": "Scrap Metal", "15": "Leather (Worn)", "16": "Linen", "17": "Linen (Worn)", "18": "Nylon", "19": "Leather (wet grime)", "20": "Leather (dry grime)", "21": "Boulder", "22": "Circuitboard", "23": "Dimpled (Square)", "24": "Vinyl", "25": "Circuitboard (Light)" }, "description": "Bump map index [0-25]" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Bump map red & green channel intensity [0-1]" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Column 4 application inversion" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Column 5 application inversion" }
       }
     },
     "3": {
-      "name": "Bumpmap Texture Color",
-      "description": "Set all channels to 0 to disable.",
+      "name": "Bump Map Mask 1 Color",
+      "description": "RGB defines bump map mask 1 color.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
-        "A": {"type": "disabled", "description": "Changes nothing"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Mask 1 color red" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Mask 1 color green" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Mask 1 color blue" },
+        "A": { "type": "disabled", "description": "N/A" }
       }
     },
     "4": {
-      "name": "Bumpmap Blemishes",
-      "description": "Adds additional blemishes on to the bumpmap. Set all channels to 0 to disable.",
+      "name": "Bump Map Mask 1",
+      "description": "Mask 1 sits under Mask 2; metallic and gloss masks sit above both. Negative values invert where mask applies (strongest vs weakest channel areas).",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Blemish 1 intensity"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Blemish 2 intensity"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Bumpmap Transparency"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Ambient Occlusion"}
+        "R": { "type": "slider", "min": -25, "max": 25, "description": "Bump map blue channel mask" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Bump map alpha channel mask" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Normal map alpha channel mask" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Normal map red channel mask" }
       }
     },
     "5": {
-      "name": "Bumpmap Curvature",
-      "description": "Changes the position of where the texture is placed. Set all channels to 0 to disable.",
+      "name": "Bump Map Mask 2",
+      "description": "Secondary mask layer above Mask 1.",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Blur intensity"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "X-axis"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Y-axis"},
-        "A": {"type": "disabled", "description": "Testing shows this controls nothing"}
+        "R": { "type": "slider", "min": -25, "max": 25, "description": "Bump map blue channel mask" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Bump map alpha channel mask" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Normal map alpha channel mask" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Normal map red channel mask" }
       }
     },
     "6": {
-      "name": "Bumpmap Color Metal",
-      "description": "Changes 3rd Column to be Metal",
+      "name": "Bump Map Mask 2 Inner Colour",
+      "description": "Inner colour is applied where mask is strong. Outer colour (column 7) is applied where mask is weak.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red Channel"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green Channel"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue Channel"},
-        "A": {"type": "slider", "min": 0, "max": 1, "description": "How metallic the texture becomes"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Inner colour red" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Inner colour green" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Inner colour blue" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" }
       }
     },
     "7": {
-      "name": "Primary Color Metal",
-      "description": "Changes 1st Column to be Metal",
+      "name": "Bump Map Mask 2 Outer Colour",
+      "description": "Outer colour for Mask 2. Alpha controls column 8 application inversion.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red Channel"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green Channel"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue Channel"},
-        "A": {"type": "slider", "min": 0, "max": 1, "description": "How metallic the texture becomes"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Outer colour red" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Outer colour green" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Outer colour blue" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Column 8 application inversion" }
       }
     },
     "8": {
-      "name": "Bumpmap Grime",
-      "description": "Controls grime appearance",
+      "name": "Bump Map Metallic Mask (Mask 3)",
+      "description": "Metallic mask channels. Not considered roughness/gloss for emissive behavior.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red Channel"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green Channel"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue Channel"},
-        "A": {"type": "slider", "min": 0, "max": 1, "description": "Alpha Channel"}
+        "R": { "type": "slider", "min": -25, "max": 25, "description": "Bump map blue channel metallic mask" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Bump map alpha channel metallic mask" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Normal map alpha channel metallic mask" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Normal map red channel metallic mask" }
       }
     },
     "9": {
       "name": "Unknown",
-      "description": "Further testing required",
+      "description": "No confirmed behavior yet.",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" }
       }
     },
     "10": {
-      "name": "Specular",
-      "description": "Adds oil-like blemishes to Texture. Set all channels to 0 to disable",
+      "name": "Bump Map Gloss Mask (Mask 4)",
+      "description": "Red/green positive values apply to weaker channel areas. For blue/alpha, positive values add roughness while negative values add gloss.",
       "channels": {
-        "R": {"type": "disabled", "description": "Testing shows this controls nothing"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Further in-game testing required"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Further in-game testing required"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Further in-game testing required"}
+        "R": { "type": "slider", "min": -25, "max": 25, "description": "Bump map blue channel gloss mask" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Bump map alpha channel gloss mask" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Normal map alpha channel gloss mask (positive = roughness, negative = gloss)" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Normal map red channel gloss mask (positive = roughness, negative = gloss)" }
       }
     },
     "11": {
-      "name": "Gloss/Matte Texture",
-      "description": "Changes texture to be glossy or matte.",
+      "name": "Roughness / Rim Brightening",
+      "description": "Affects masks as well. Blue brightens mesh rim, requiring column 1 alpha = 2 or 3.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "0 = gloss, 1 = matte"},
-        "G": {"type": "disabled", "description": "Not used"},
-        "B": {"type": "disabled", "description": "Not used"},
-        "A": {"type": "disabled", "description": "Not used"}
+        "R": { "type": "slider", "min": 0, "max": 10, "description": "Roughness [0-10]" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Brightens mesh rim (needs column 1 alpha 2 or 3)" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" }
       }
     },
     "12": {
       "name": "Unknown",
-      "description": "Further testing required",
+      "description": "No confirmed behavior yet.",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" }
       }
     },
     "13": {
-      "name": "Aura Glow",
-      "description": "Add an aura-like glow over the texture",
+      "name": "Curvature Gradient",
+      "description": "Needs column 1 alpha enabled. Useful for two-toned effects.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component (needs alpha)"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component (needs alpha)"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component (needs alpha)"},
-        "A": {"type": "slider", "min": 0, "max": 1, "description": "0.01-1 activates glow, 0 = disabled"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Gradient color red" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Gradient color green" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Gradient color blue" },
+        "A": { "type": "slider", "min": 0, "max": 1, "description": "Intensity [0-1]" }
       }
     },
     "14": {
-      "name": "Emissive Glow",
-      "description": "Makes the row's texture glow. To activate, set columns 1, 3, and 6's alpha to .23 for half and .46 for full",
+      "name": "Emissive",
+      "description": "Red controls emissive strength (recommended 0.001-0.06, 0 = off). Bloom must be enabled in game settings to see emissive clearly.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
-        "A": {"type": "dropdown", "options": {"0": "Disabled", "0.23": "Half Glow", "0.46": "Full Glow"}, "description": "Glow intensity"}
+        "R": { "type": "slider", "min": 0, "max": 0.06, "description": "Emissive strength [recommended 0.001-0.06; 0 is off]" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" }
       }
     },
     "15": {
-      "name": "Metallic Override",
-      "description": "Overrides texture to be Metallic Dark blue if you have any shade of blue. Highly suggest to keep all channels at 0 to disable",
+      "name": "Tint Override (Keep Zero)",
+      "description": "RGBA should be kept at 0.0. Non-zero values add a lighting-dependent tint and are not recommended for consistency.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Keep at 0 to disable"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Keep at 0 to disable"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Keep at 0 to disable"},
-        "A": {"type": "slider", "min": 0, "max": 1, "description": "Keep at 0 to disable"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Keep at 0.0" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Keep at 0.0" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Keep at 0.0" },
+        "A": { "type": "slider", "min": 0, "max": 1, "description": "Keep at 0.0" }
       }
     },
     "16": {
       "name": "Unknown",
-      "description": "Further testing required",
+      "description": "No confirmed behavior yet.",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown"}
+        "R": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" }
       }
     },
     "17": {
       "name": "Camo Color 1",
-      "description": "First camo color",
+      "description": "Camo base color 1. Alpha is inverted roughness on camo; higher alpha = rougher, lower alpha = shinier. Does not work if column 1 alpha is 0.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Inverts Metal"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 1 red" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 1 green" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 1 blue" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Inverted roughness on camo" }
       }
     },
     "18": {
       "name": "Camo Color 2",
-      "description": "Second camo color",
+      "description": "Camo color 2. Alpha is bump map blue channel Mask 5.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Inverts Metal"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 2 red" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 2 green" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 2 blue" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Bump map blue channel Mask 5" }
       }
     },
     "19": {
       "name": "Camo Color 3",
-      "description": "Third camo color",
+      "description": "Camo color 3. Alpha is bump map alpha channel Mask 5.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Inverts Metal"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 3 red" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 3 green" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 3 blue" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Bump map alpha channel Mask 5" }
       }
     },
     "20": {
       "name": "Camo Color 4",
-      "description": "Fourth camo color (only used on Camo Types 0 & 1)",
+      "description": "Camo color 4 (RGB used only on Camo Types 0 & 1). Alpha is normal map alpha Mask 5.",
       "channels": {
-        "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
-        "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
-        "B": {"type": "slider", "min": 0, "max": 1, "description": "Blue component"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Inverts Metal"}
+        "R": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 4 red" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 4 green" },
+        "B": { "type": "slider", "min": 0, "max": 1, "description": "Camo color 4 blue" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Normal map alpha Mask 5" }
       }
     },
     "21": {
-      "name": "Camo Fade",
-      "description": "Controls camo fade properties",
+      "name": "Mask 5 Inversion Control",
+      "description": "RGB behavior unknown. Alpha is application inversion for Mask 5; negative/positive effects are swapped compared to others.",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Further in-game testing required"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Further in-game testing required"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Further in-game testing required"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "How much the camo fades"}
+        "R": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Application inversion for Mask 5 (swapped positive/negative behavior)" }
       }
     },
     "22": {
-      "name": "Camo Profile Texture",
-      "description": "Keep RGB channels at 0 and alpha at -1 to disable",
+      "name": "Camo Controls",
+      "description": "Controls camo sharpness/strength/size/type. Sharpness often needs high values (vanilla frequently around 311.75).",
       "channels": {
-        "R": {"type": "dropdown", "options": {"0": "Disabled", "20": "Activated"}, "description": "Boolean on/off"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Camo Color 1 Size"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Camo Size"},
-        "A": {"type": "dropdown", "options": {"-1": "Disabled", "0": "Type 0", "1": "Type 1", "2": "Type 2", "3": "Type 3", "4": "Type 4", "5": "Type 5"}, "description": "Camo Type"}
+        "R": { "type": "slider", "min": 0, "max": 500, "description": "Camo sharpness" },
+        "G": { "type": "slider", "min": -25, "max": 25, "description": "Camo green channel strength" },
+        "B": { "type": "slider", "min": -25, "max": 25, "description": "Camo size" },
+        "A": { "type": "dropdown", "options": { "-1": "Disabled", "0": "Type 0", "1": "Type 1", "2": "Type 2", "3": "Type 3", "4": "Type 4", "5": "Type 5" }, "description": "Camo type [-1 to 5]" }
       }
     },
     "23": {
-      "name": "Bumpmap Texture Profile",
-      "description": "Changes the position of where the texture is placed. Set all channels to 0 to disable",
+      "name": "Bump Map Scaling & Mask 1 Matte/Gloss",
+      "description": "Blue gloss applies to other masks if overlap occurs. Green matte channel does not do anything unless blue is active.",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "X-axis"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Y-axis"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Gloss intensity"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Further in-game testing required"}
+        "R": { "type": "slider", "min": -25, "max": 25, "description": "Bump map scaling" },
+        "G": { "type": "slider", "min": 0, "max": 1, "description": "Bump map Mask 1 matte [0-1]" },
+        "B": { "type": "slider", "min": -1, "max": 1, "description": "Bump map Mask 1 gloss [-1 to 1]" },
+        "A": { "type": "slider", "min": -25, "max": 25, "description": "Unknown" }
       }
     }
   }

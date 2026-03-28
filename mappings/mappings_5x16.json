@@ -12,27 +12,27 @@
     },
     "2": {
       "name": "Color Overlay",
-      "description": "Adds a colour overlay. Red and Green rely on the blur of the ID mask to work",
+      "description": "Adds a colour overlay. Used with column 3 for stitching effects; red/green behavior requires a very blurry ID mask with a bright center.",
       "channels": {
         "R": {"type": "slider", "min": -25, "max": 25, "description": "Inverts green effect. Values below 1 create 'stitching' effect"},
         "G": {"type": "slider", "min": -25, "max": 25, "description": "Adds radial transparency gradient"},
         "B": {"type": "slider", "min": -25, "max": 25, "description": "Applies overlay without red/green effects"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Controls transparency. Negative values invert column 1 color"}
+        "A": {"type": "slider", "min": -1, "max": 1, "description": "Transparency of overlay [0 to 1]. Negative values invert color"}
       }
     },
     "3": {
       "name": "Color Overlay 2",
-      "description": "Same as column 2. Try setting same alpha as column 2 but opposite sign to fix color issues",
+      "description": "Duplicate of column 2.",
       "channels": {
         "R": {"type": "slider", "min": -25, "max": 25, "description": "Inverts green effect. Values below 1 create 'stitching' effect"},
         "G": {"type": "slider", "min": -25, "max": 25, "description": "Adds radial transparency gradient"},
         "B": {"type": "slider", "min": -25, "max": 25, "description": "Applies overlay without red/green effects"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Controls transparency. Negative values invert column 1 color"}
+        "A": {"type": "slider", "min": -1, "max": 1, "description": "Transparency of overlay [0 to 1]. Negative values invert color"}
       }
     },
     "4": {
       "name": "Bumpmap Gradient Recolor",
-      "description": "Recolours the bumpmap for gradients",
+      "description": "Gradient colour/strength control. If alpha signs of columns 4 and 7 match, white of gradient mask is colored; if opposite, black is colored.",
       "channels": {
         "R": {"type": "slider", "min": 0, "max": 1, "description": "Red component"},
         "G": {"type": "slider", "min": 0, "max": 1, "description": "Green component"},
@@ -64,10 +64,10 @@
       "name": "Icon & Bumpmap Effects",
       "description": "Affects icons and bumpmaps",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Decal strength/bumpmap effect. 1 = sticker-like. Negative = color inversion"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Decal transparency. 1 = opaque, lower = base colors bleed through"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Gradient size. Positive = reduce, negative = increase, 0 = middle"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Gradient transparency. Sign affects gradient direction"}
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Icon strength [0 to 1]"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Icon transparency [0 to 1]"},
+        "B": {"type": "slider", "min": -1, "max": 1, "description": "Gradient size [-1 to 1]. 0 is middle; lower increases size, higher reduces size"},
+        "A": {"type": "slider", "min": 0, "max": 1, "description": "Gradient transparency [0 to 1]"}
       }
     },
     "8": {
@@ -94,10 +94,10 @@
       "name": "Icon & Bumpmap Effects (Layer 2)",
       "description": "Affects icons and bumpmaps",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Decal strength/bumpmap effect. 1 = sticker-like. Negative = color inversion"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Decal transparency. 1 = opaque, lower = base colors bleed through"},
-        "B": {"type": "slider", "min": -25, "max": 25, "description": "Effects strength of gradient over column 4 from primary LUT"},
-        "A": {"type": "slider", "min": -25, "max": 25, "description": "Effects strength of gradient over column 5 from primary LUT"}
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Same as column 7 red for second icon layer"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Same as column 7 green for second icon layer"},
+        "B": {"type": "slider", "min": -10, "max": 10, "description": "Strength of gradient over primary LUT column 4 [-10 to 10]; negative increases effect"},
+        "A": {"type": "slider", "min": -10, "max": 10, "description": "Strength of gradient over primary LUT column 5 [-10 to 10]; negative increases effect"}
       }
     },
     "11": {
@@ -124,8 +124,8 @@
       "name": "Icon & Bumpmap Effects (Layer 3)",
       "description": "Affects icons and bumpmaps",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Decal strength/bumpmap effect. 1 = sticker-like. Negative = color inversion"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Decal transparency. 1 = opaque, lower = base colors bleed through"},
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Same as column 7 red for third icon layer"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Same as column 7 green for third icon layer"},
         "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown. Further testing required."},
         "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown. Further testing required."}
       }
@@ -154,8 +154,8 @@
       "name": "Icon & Bumpmap Effects (Layer 4)",
       "description": "Affects icons and bumpmaps",
       "channels": {
-        "R": {"type": "slider", "min": -25, "max": 25, "description": "Decal strength/bumpmap effect. 1 = sticker-like. Negative = color inversion"},
-        "G": {"type": "slider", "min": -25, "max": 25, "description": "Decal transparency. 1 = opaque, lower = base colors bleed through"},
+        "R": {"type": "slider", "min": 0, "max": 1, "description": "Same as column 7 red for fourth icon layer"},
+        "G": {"type": "slider", "min": 0, "max": 1, "description": "Same as column 7 green for fourth icon layer"},
         "B": {"type": "slider", "min": -25, "max": 25, "description": "Unknown. Further testing required."},
         "A": {"type": "slider", "min": -25, "max": 25, "description": "Unknown. Further testing required."}
       }
