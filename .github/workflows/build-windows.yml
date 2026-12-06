@@ -1,0 +1,58 @@
+name: Build Windows Release
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSVC and CMake
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgGitCommitId: "master"
+          vcpkgTriplet: "x64-windows-static"
+
+      - name: Install C++ dependencies via vcpkg
+        run: |
+          vcpkg install openexr sdl2 cpr nlohmann-json --triplet x64-windows-static
+
+      - name: Configure with CMake
+        run: |
+          cmake -B build -S . `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static `
+            -DVCPKG_OVERLAY_TRIPLETS="$env:VCPKG_ROOT/triplets"
+
+      - name: Build Release executable
+        run: cmake --build build --config Release
+
+      - name: Stage release bundle
+        shell: pwsh
+        run: |
+          $stage = "release-bundle"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Get-ChildItem -Path build -Filter "*.exe" -Recurse | Copy-Item -Destination $stage -Force
+          if (Test-Path "mappings") {
+            Copy-Item -Path "mappings" -Destination "$stage\mappings" -Recurse -Force
+          }
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: paydex-lut-editor-windows-x64
+          path: release-bundle/
+          if-no-files-found: error
