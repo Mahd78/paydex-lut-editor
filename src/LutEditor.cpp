@@ -3,6 +3,7 @@
 #include "ExrWriter.h"
 #include "DdsWriter.h"
 #include "DdsReader.h"
+#include "WicImageCodec.h"
 #include "FileDialog.h"
 #include "Logger.h"
 #include "WindowConfig.h"
@@ -17,7 +18,9 @@
 #include <limits>
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <filesystem>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -26,6 +29,14 @@
 #undef max
 #endif
 
+namespace
+{
+bool isWicImageExtension(const std::string& extension)
+{
+    return extension == ".png" || extension == ".jpg" || extension == ".jpeg" ||
+        extension == ".bmp" || extension == ".tif" || extension == ".tiff";
+}
+}
 
 // ------------------------------------------------------------
 // Constructor
@@ -79,14 +90,24 @@ LutEditor::~LutEditor()
 // ------------------------------------------------------------
 bool LutEditor::loadEXR(const std::string& path)
 {
-    if (!ExrLoader::load(path, lut, dimensions))
+    LUTGrid loadedLut;
+    LUTDimensions loadedDimensions;
+    if (!ExrLoader::load(path, loadedLut, loadedDimensions))
     {
         LOG_ERROR("Failed to load EXR: " + path);
         return false;
     }
 
+    lut = std::move(loadedLut);
+    dimensions = loadedDimensions;
     exrLoaded = true;
+    imageLoaded = false;
+    currentDdsQuickSaveCompatible = false;
+    currentPngQuickSaveCompatible = false;
     currentExrPath = path;
+    clearUndoHistory();
+    selection.clear();
+    hasSnappedPixel = false;
     
     // Load mappings based on current mapping type
     loadMappingForType(currentMappingType);
@@ -102,14 +123,25 @@ bool LutEditor::loadEXR(const std::string& path)
 // ------------------------------------------------------------
 bool LutEditor::loadDDS(const std::string& path)
 {
-    if (!DdsReader::load(path, lut, dimensions))
+    LUTGrid loadedLut;
+    LUTDimensions loadedDimensions;
+    bool isRgba32Float = false;
+    if (!DdsReader::load(path, loadedLut, loadedDimensions, &isRgba32Float))
     {
         LOG_ERROR("Failed to load DDS: " + path);
         return false;
     }
 
+    lut = std::move(loadedLut);
+    dimensions = loadedDimensions;
     exrLoaded = true; // Set to true since we have loaded data
+    imageLoaded = false;
+    currentDdsQuickSaveCompatible = isRgba32Float;
+    currentPngQuickSaveCompatible = false;
     currentExrPath = path; // Store the path for reference
+    clearUndoHistory();
+    selection.clear();
+    hasSnappedPixel = false;
     
     // Load mappings based on current mapping type
     loadMappingForType(currentMappingType);
@@ -117,6 +149,36 @@ bool LutEditor::loadDDS(const std::string& path)
     // Update export filename based on loaded file
     updateExportFilename();
     
+    return true;
+}
+
+bool LutEditor::loadImage(const std::string& path)
+{
+    LUTGrid loadedPixels;
+    LUTDimensions loadedDimensions;
+    if (!WicImageCodec::load(path, loadedPixels, loadedDimensions))
+    {
+        LOG_ERROR("Failed to load image: " + path);
+        return false;
+    }
+
+    std::string extension = std::filesystem::path(path).extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+
+    lut = std::move(loadedPixels);
+    dimensions = loadedDimensions;
+    exrLoaded = true;
+    imageLoaded = true;
+    currentDdsQuickSaveCompatible = false;
+    currentPngQuickSaveCompatible = extension == ".png";
+    currentExrPath = path;
+    clearUndoHistory();
+    selection.clear();
+    hasSnappedPixel = false;
+    columnMappings.clear();
+    mappingsLoaded = false;
+    updateExportFilename();
     return true;
 }
 
@@ -128,6 +190,11 @@ bool LutEditor::createNewLUT(int rows, int cols)
     if (rows <= 0 || cols <= 0)
     {
         LOG_ERROR("Invalid dimensions for new LUT: " + std::to_string(rows) + " x " + std::to_string(cols));
+        return false;
+    }
+    if (static_cast<uint64_t>(rows) * static_cast<uint64_t>(cols) > MAX_EDITABLE_PIXEL_COUNT)
+    {
+        LOG_ERROR("New LUT exceeds the 16-megapixel editing limit.");
         return false;
     }
 
@@ -152,8 +219,13 @@ bool LutEditor::createNewLUT(int rows, int cols)
     }
 
     exrLoaded = true;
+    imageLoaded = false;
+    currentDdsQuickSaveCompatible = false;
+    currentPngQuickSaveCompatible = false;
     currentExrPath = ""; // No file path for new LUT
     mappingsLoaded = false;
+    selection.clear();
+    hasSnappedPixel = false;
     
     // Record grid resize for undo
     recordGridResize(oldDims, oldGrid, "Create New LUT " + std::to_string(rows) + "x" + std::to_string(cols));
@@ -176,6 +248,19 @@ bool LutEditor::saveDDS(const std::string& path)
 {
     if (!exrLoaded)
         return false;
+
+    std::string sourceExtension = std::filesystem::path(currentExrPath).extension().string();
+    std::transform(sourceExtension.begin(), sourceExtension.end(), sourceExtension.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    if (sourceExtension == ".dds" && !currentDdsQuickSaveCompatible)
+    {
+        std::error_code error;
+        if (std::filesystem::equivalent(path, currentExrPath, error) && !error)
+        {
+            LOG_ERROR("Refusing to overwrite a DDS with a different encoding. Export to a new file instead.");
+            return false;
+        }
+    }
 
     if (!DdsWriter::save(path, lut, dimensions))
     {
@@ -201,6 +286,16 @@ bool LutEditor::saveEXR(const std::string& path)
     }
 
     return true;
+}
+
+bool LutEditor::savePNG(const std::string& path)
+{
+    if (!exrLoaded)
+    {
+        return false;
+    }
+
+    return WicImageCodec::savePng(path, lut, dimensions);
 }
 
 // ------------------------------------------------------------
@@ -235,8 +330,23 @@ bool LutEditor::quickSave()
     }
     else if (extension == "dds")
     {
+        if (!currentDdsQuickSaveCompatible)
+        {
+            LOG_WARNING("Quick Save is disabled because DDS export would change the source encoding. Use Export as DDS to save a converted copy.");
+            return false;
+        }
         LOG_INFO("Quick saving as DDS: " + currentExrPath);
         success = saveDDS(currentExrPath);
+    }
+    else if (extension == "png")
+    {
+        if (!currentPngQuickSaveCompatible)
+        {
+            LOG_WARNING("Quick Save is disabled because this image was converted from another format.");
+            return false;
+        }
+        LOG_INFO("Quick saving as PNG: " + currentExrPath);
+        success = savePNG(currentExrPath);
     }
     else
     {
@@ -261,6 +371,15 @@ bool LutEditor::quickSave()
 // ------------------------------------------------------------
 bool LutEditor::handleDroppedFile(const std::string& filePath)
 {
+    std::string extension = std::filesystem::path(filePath).extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    if (extension != ".exr" && extension != ".dds" && !isWicImageExtension(extension))
+    {
+        LOG_ERROR("Unsupported texture file: " + filePath);
+        return false;
+    }
+
     if (exrLoaded)
     {
         droppedFilePath = filePath;
@@ -269,9 +388,6 @@ bool LutEditor::handleDroppedFile(const std::string& filePath)
     }
     
     // if no file is loaded, just load it
-    std::string extension = std::filesystem::path(filePath).extension().string();
-    std::transform(extension.begin(), extension.end(), extension.begin(),
-                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
     bool success = false;
     if (extension == ".exr")
     {
@@ -280,6 +396,10 @@ bool LutEditor::handleDroppedFile(const std::string& filePath)
     else if (extension == ".dds")
     {
         success = loadDDS(filePath);
+    }
+    else if (isWicImageExtension(extension))
+    {
+        success = loadImage(filePath);
     }
 
     return success;
@@ -556,6 +676,10 @@ void LutEditor::draw()
             {
                 loadDDS(droppedFilePath);
             }
+            else if (isWicImageExtension(extension))
+            {
+                loadImage(droppedFilePath);
+            }
             
             ImGui::CloseCurrentPopup();
         }
@@ -624,7 +748,7 @@ void LutEditor::showOptionsWindow()
     ImGui::Begin("Options", nullptr);
 
     ImGui::Text("Loose Mod Workspace:");
-    ImGui::TextWrapped("Browse extracted mod folders and open supported EXR/DDS textures directly.");
+    ImGui::TextWrapped("Browse extracted mod folders and open supported texture files directly.");
     if (ImGui::Button("Browse Mod Folder"))
     {
         std::string folderPath = FileDialog::selectFolder("Select an extracted mod folder", modRootPath);
@@ -637,7 +761,7 @@ void LutEditor::showOptionsWindow()
     
     // File loading section
     ImGui::Text("File Operations:");
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Tip: You can also drag and drop EXR or DDS files onto the main window!");
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Tip: Drag and drop supported texture files onto the main window.");
     
     if (ImGui::Button("Load EXR"))
     {
@@ -650,7 +774,7 @@ void LutEditor::showOptionsWindow()
         std::string filePath = FileDialog::openFile("Open EXR File", filters);
         if (!filePath.empty())
         {
-            loadEXR(filePath);
+            handleDroppedFile(filePath);
         }
     }
     
@@ -666,10 +790,23 @@ void LutEditor::showOptionsWindow()
         std::string filePath = FileDialog::openFile("Open DDS File", filters);
         if (!filePath.empty())
         {
-            loadDDS(filePath);
+            handleDroppedFile(filePath);
         }
     }
-    
+
+    ImGui::SameLine();
+    if (ImGui::Button("Load Image"))
+    {
+        std::vector<FileDialog::Filter> filters = {
+            {"PNG, JPEG, BMP, TIFF", "*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff"}
+        };
+        std::string filePath = FileDialog::openFile("Open Image Texture", filters);
+        if (!filePath.empty())
+        {
+            handleDroppedFile(filePath);
+        }
+    }
+
     ImGui::SameLine();
     if (ImGui::Button("New LUT"))
     {
@@ -718,21 +855,28 @@ void LutEditor::showOptionsWindow()
     // Mapping type selection - only show when file is loaded
     if (exrLoaded)
     {
-        ImGui::Text("LUT Settings:");
-        
-        ImGui::Text("Mapping Type:");
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Select the type of LUT mapping to use");
-        const char* mappingTypeNames[] = {"Material", "Secondary Cape", "Pattern", "Unknown"};
-        int currentMappingIndex = static_cast<int>(currentMappingType);
-        
-        if (ImGui::Combo("##MappingType", &currentMappingIndex, mappingTypeNames, 4))
+        if (imageLoaded)
         {
-            MappingType newType = static_cast<MappingType>(currentMappingIndex);
-            if (newType != currentMappingType)
+            ImGui::Text("Texture Settings:");
+        }
+        else
+        {
+            ImGui::Text("LUT Settings:");
+
+            ImGui::Text("Mapping Type:");
+            ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Select the type of LUT mapping to use");
+            const char* mappingTypeNames[] = {"Material", "Secondary Cape", "Pattern", "Unknown"};
+            int currentMappingIndex = static_cast<int>(currentMappingType);
+
+            if (ImGui::Combo("##MappingType", &currentMappingIndex, mappingTypeNames, 4))
             {
-                currentMappingType = newType;
-                loadMappingForType(currentMappingType);
-                LOG_INFO("Changed mapping type to: " + std::string(mappingTypeNames[currentMappingIndex]));
+                MappingType newType = static_cast<MappingType>(currentMappingIndex);
+                if (newType != currentMappingType)
+                {
+                    currentMappingType = newType;
+                    loadMappingForType(currentMappingType);
+                    LOG_INFO("Changed mapping type to: " + std::string(mappingTypeNames[currentMappingIndex]));
+                }
             }
         }
         
@@ -747,7 +891,24 @@ void LutEditor::showOptionsWindow()
         // Export section
         ImGui::Text("Export:");
         ImGui::Text("Filename: %s", exportFilename.data());
-        ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "Press Ctrl+S to quick save (overwrites currently edited file)");
+        std::string loadedExtension = std::filesystem::path(currentExrPath).extension().string();
+        std::transform(loadedExtension.begin(), loadedExtension.end(), loadedExtension.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        if (loadedExtension == ".dds" && !currentDdsQuickSaveCompatible)
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f),
+                               "Ctrl+S disabled: this DDS encoding cannot be preserved. Export as DDS writes RGBA32 float.");
+        }
+        else if (isWicImageExtension(loadedExtension) && !currentPngQuickSaveCompatible)
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f),
+                               "Ctrl+S disabled for decoded images. Export as PNG to save a converted copy.");
+        }
+        else
+        {
+            ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),
+                               "Press Ctrl+S to quick save (overwrites currently edited file)");
+        }
         
 
         if (ImGui::Button("Export as EXR"))
@@ -825,6 +986,36 @@ void LutEditor::showOptionsWindow()
                 // Update the filename field with the saved path
                 size_t lastSlash = filePath.find_last_of("/\\");
                 std::string filename = (lastSlash != std::string::npos) ? filePath.substr(lastSlash + 1) : filePath;
+                exportFilename.fill('\0');
+                strncpy(exportFilename.data(), filename.c_str(), exportFilename.size() - 1);
+            }
+        }
+
+        ImGui::SameLine();
+        if (ImGui::Button("Export as PNG"))
+        {
+            std::vector<FileDialog::Filter> filters = {
+                {"PNG Files", "*.png"}
+            };
+            std::string defaultName = std::string(exportFilename.data());
+            if (defaultName.empty())
+            {
+                defaultName = "output.png";
+            }
+            else
+            {
+                const size_t lastDot = defaultName.find_last_of('.');
+                defaultName = (lastDot == std::string::npos
+                    ? defaultName
+                    : defaultName.substr(0, lastDot)) + ".png";
+            }
+
+            std::string filePath = FileDialog::saveFile("Save PNG Texture", filters, "", defaultName);
+            if (!filePath.empty() && savePNG(filePath))
+            {
+                const size_t lastSlash = filePath.find_last_of("/\\");
+                const std::string filename =
+                    (lastSlash == std::string::npos) ? filePath : filePath.substr(lastSlash + 1);
                 exportFilename.fill('\0');
                 strncpy(exportFilename.data(), filename.c_str(), exportFilename.size() - 1);
             }
@@ -984,7 +1175,7 @@ bool LutEditor::scanModAssets(const std::string& folderPath)
             std::string extension = entry.path().extension().string();
             std::transform(extension.begin(), extension.end(), extension.begin(),
                            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-            if (extension == ".exr" || extension == ".dds")
+            if (extension == ".exr" || extension == ".dds" || isWicImageExtension(extension))
             {
                 discoveredAssets.push_back(entry.path().string());
             }
@@ -1588,6 +1779,30 @@ void LutEditor::displayGridCell(int outerIndex, int innerIndex, bool isRowGroupi
 // ------------------------------------------------------------
 void LutEditor::showGrid()
 {
+    const uint64_t pixelCount =
+        static_cast<uint64_t>(dimensions.rows) * static_cast<uint64_t>(dimensions.cols);
+    if (imageLoaded || pixelCount > 4096)
+    {
+        ImGui::Text("Texture mode: select a texel in Pixel Grid to edit its RGBA value.");
+        if (selection.hasSelection && selection.getPixelCount() == 1)
+        {
+            PixelPosition pixel = selection.isRectangular ? selection.start : selection.pixels.front();
+            LUTEntry& entry = lut[pixel.row][pixel.col];
+            float color[4] = {entry.r, entry.g, entry.b, entry.a};
+            if (ImGui::ColorEdit4("Selected Texel RGBA", color, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR))
+            {
+                setPixelValue(pixel.row, pixel.col, {color[0], color[1], color[2], color[3]},
+                              "Edit Texture Texel");
+            }
+        }
+        else
+        {
+            ImGui::TextDisabled("Select exactly one texel to edit it.");
+        }
+        ImGui::Separator();
+        return;
+    }
+
     // Add toggle for grouping mode
     ImGui::Checkbox("Group by Rows", &groupByRows);
     
@@ -1715,8 +1930,7 @@ void LutEditor::showPixelGrid()
     // Selection info
     if (selection.hasSelection)
     {
-        auto selectedPixels = selection.getAllPixels();
-        ImGui::Text("Selection: %zu pixels", selectedPixels.size());
+        ImGui::Text("Selection: %zu pixels", selection.getPixelCount());
     }
     else
     {
@@ -1741,31 +1955,32 @@ void LutEditor::showPixelGrid()
     ImGui::Checkbox("Show Alpha Channel", &showAlpha);
     ImGui::SameLine();
     ImGui::Checkbox("Show Debug Column", &showDebugColumn);
-    
+
+    static float gridZoom = 1.0f;
+    ImGui::SetNextItemWidth(180.0f);
+    ImGui::SliderFloat("Zoom", &gridZoom, 0.25f, 64.0f, "%.2fx");
     ImGui::Separator();
-    
-    // Calculate cell size based on window size
+
     ImVec2 windowSize = ImGui::GetContentRegionAvail();
     int totalCols = dimensions.cols + (showDebugColumn ? 1 : 0);
-    float cellSize = std::min(
+    float fitCellSize = std::min(
         (windowSize.x) / totalCols,
         (windowSize.y) / dimensions.rows
     );
-    cellSize = std::max(cellSize, 10.0f);  // Minimum cell size
-    cellSize = std::min(cellSize, 70.0f);  // Maximum cell size
-    
-    // Calculate grid size
+    float cellSize = std::min(70.0f, std::max(0.25f, fitCellSize * gridZoom));
     ImVec2 gridSize = ImVec2(totalCols * cellSize + (showDebugColumn ? 10.0f : 0.0f), dimensions.rows * cellSize);
-    
-    // Create an invisible button that covers the entire grid area to capture mouse input
+
+    ImGui::BeginChild("PixelGridCanvas", ImVec2(0, 0), false, ImGuiWindowFlags_HorizontalScrollbar);
     ImVec2 canvasPos = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("pixel_grid_canvas", gridSize);
-    
-    // Check if the invisible button is hovered to prevent window dragging
     bool isGridHovered = ImGui::IsItemHovered();
-    
-    // Get draw list for rendering
     ImDrawList* drawList = ImGui::GetWindowDrawList();
+    const ImVec2 clipMin = drawList->GetClipRectMin();
+    const ImVec2 clipMax = drawList->GetClipRectMax();
+    const int firstVisibleRow = std::max(0, std::min(dimensions.rows,
+        static_cast<int>(std::floor((clipMin.y - canvasPos.y) / cellSize))));
+    const int lastVisibleRow = std::max(0, std::min(dimensions.rows,
+        static_cast<int>(std::ceil((clipMax.y - canvasPos.y) / cellSize))));
 
     // Handle mouse input for selection - only when hovering over the main grid
     static bool isDragging = false;
@@ -1802,14 +2017,9 @@ void LutEditor::showPixelGrid()
     float gridXOffset = 0.0f;
     if (showDebugColumn && !debugColumn.empty())
     {
-        // Draw the debug column first
-        ImGui::Text("Debug");
-        ImGui::Spacing(); // Add spacing for visual separation
-        
-        int numDebugRows = std::min(dimensions.rows, (int)debugColumn.size());
-        numDebugRows = std::min(numDebugRows, 8); // Max 8 rows as per request
-        
-        for (int row = 0; row < numDebugRows; row++)
+        const int numDebugRows = std::min({dimensions.rows, static_cast<int>(debugColumn.size()), 8});
+
+        for (int row = firstVisibleRow; row < std::min(lastVisibleRow, numDebugRows); row++)
         {
             const LUTEntry& entry = debugColumn[row];
             ImVec4 color = clampToDisplayColor(entry);
@@ -1825,57 +2035,109 @@ void LutEditor::showPixelGrid()
         gridXOffset = cellSize + 10.0f; // Offset the main grid by one column width plus a small margin
     }
     
-    for (int row = 0; row < dimensions.rows; row++)
+    const int firstVisibleCol = std::max(0, std::min(dimensions.cols,
+        static_cast<int>(std::floor((clipMin.x - canvasPos.x - gridXOffset) / cellSize))));
+    const int lastVisibleCol = std::max(0, std::min(dimensions.cols,
+        static_cast<int>(std::ceil((clipMax.x - canvasPos.x - gridXOffset) / cellSize))));
+
+    if (cellSize < 1.0f)
     {
-        for (int col = 0; col < dimensions.cols; col++)
+        const int sampleStride = std::max({
+            1,
+            static_cast<int>(std::ceil(1.0f / cellSize)),
+            (dimensions.rows + 255) / 256,
+            (dimensions.cols + 255) / 256
+        });
+        const int firstSampleRow = firstVisibleRow / sampleStride * sampleStride;
+        const int firstSampleCol = firstVisibleCol / sampleStride * sampleStride;
+
+        for (int row = firstSampleRow; row < lastVisibleRow; row += sampleStride)
         {
-            const LUTEntry& entry = lut[row][col];
-            ImVec4 color = clampToDisplayColor(entry);
-            
-            // Calculate cell position
-            ImVec2 cellPos = ImVec2(
-                canvasPos.x + col * cellSize + gridXOffset,
-                canvasPos.y + row * cellSize
-            );
-            
-            ImVec2 cellEnd = ImVec2(
-                cellPos.x + cellSize,
-                cellPos.y + cellSize
-            );
-            
-            // Draw the cell background (RGB)
-            ImU32 cellColor = ImGui::ColorConvertFloat4ToU32(ImVec4(color.x, color.y, color.z, 1.0f));
-            drawList->AddRectFilled(cellPos, cellEnd, cellColor);
-            
-            // If showing alpha, overlay a checkerboard pattern where alpha < 1
-            if (showAlpha && color.w < 1.0f)
+            for (int col = firstSampleCol; col < lastVisibleCol; col += sampleStride)
             {
-                // Draw checkerboard pattern for transparency
-                int checkerSize = std::max(2, (int)(cellSize / 8));
-                for (int y = 0; y < cellSize; y += checkerSize)
+                LUTEntry average;
+                average.r = average.g = average.b = average.a = 0.0f;
+                const int endRow = std::min(dimensions.rows, row + sampleStride);
+                const int endCol = std::min(dimensions.cols, col + sampleStride);
+                int sampleCount = 0;
+                for (int sampleRow = row; sampleRow < endRow; ++sampleRow)
                 {
-                    for (int x = 0; x < cellSize; x += checkerSize)
+                    for (int sampleCol = col; sampleCol < endCol; ++sampleCol)
                     {
-                        bool isWhite = ((x / checkerSize) + (y / checkerSize)) % 2 == 0;
-                        ImU32 checkerColor = isWhite ? IM_COL32(255, 255, 255, 255) : IM_COL32(200, 200, 200, 255);
-                        
-                        ImVec2 checkerPos = ImVec2(cellPos.x + x, cellPos.y + y);
-                        ImVec2 checkerEnd = ImVec2(
-                            std::min(cellPos.x + x + checkerSize, cellEnd.x),
-                            std::min(cellPos.y + y + checkerSize, cellEnd.y)
-                        );
-                        
-                        drawList->AddRectFilled(checkerPos, checkerEnd, checkerColor);
+                        const LUTEntry& sample = lut[sampleRow][sampleCol];
+                        average.r += sample.r;
+                        average.g += sample.g;
+                        average.b += sample.b;
+                        average.a += sample.a;
+                        ++sampleCount;
                     }
                 }
-                
-                // Overlay the color with alpha
-                ImU32 alphaColor = ImGui::ColorConvertFloat4ToU32(color);
-                drawList->AddRectFilled(cellPos, cellEnd, alphaColor);
+
+                const float inverseCount = 1.0f / sampleCount;
+                average.r *= inverseCount;
+                average.g *= inverseCount;
+                average.b *= inverseCount;
+                average.a *= inverseCount;
+                ImVec4 color = clampToDisplayColor(average);
+                if (!showAlpha)
+                {
+                    color.w = 1.0f;
+                }
+
+                const ImVec2 cellPos(
+                    canvasPos.x + col * cellSize + gridXOffset,
+                    canvasPos.y + row * cellSize);
+                const ImVec2 cellEnd(
+                    canvasPos.x + endCol * cellSize + gridXOffset,
+                    canvasPos.y + endRow * cellSize);
+                drawList->AddRectFilled(
+                    cellPos, cellEnd, ImGui::ColorConvertFloat4ToU32(color));
             }
-            
-            // Draw cell border
-            drawList->AddRect(cellPos, cellEnd, IM_COL32(128, 128, 128, 255));
+        }
+    }
+    else
+    {
+        for (int row = firstVisibleRow; row < lastVisibleRow; row++)
+        {
+            for (int col = firstVisibleCol; col < lastVisibleCol; col++)
+            {
+                const LUTEntry& entry = lut[row][col];
+                ImVec4 color = clampToDisplayColor(entry);
+
+                ImVec2 cellPos(
+                    canvasPos.x + col * cellSize + gridXOffset,
+                    canvasPos.y + row * cellSize);
+                ImVec2 cellEnd(cellPos.x + cellSize, cellPos.y + cellSize);
+
+                ImU32 cellColor = ImGui::ColorConvertFloat4ToU32(
+                    ImVec4(color.x, color.y, color.z, 1.0f));
+                drawList->AddRectFilled(cellPos, cellEnd, cellColor);
+
+                if (showAlpha && color.w < 1.0f)
+                {
+                    int checkerSize = std::max(2, static_cast<int>(cellSize / 8));
+                    for (int y = 0; y < cellSize; y += checkerSize)
+                    {
+                        for (int x = 0; x < cellSize; x += checkerSize)
+                        {
+                            bool isWhite = ((x / checkerSize) + (y / checkerSize)) % 2 == 0;
+                            ImU32 checkerColor = isWhite
+                                ? IM_COL32(255, 255, 255, 255)
+                                : IM_COL32(200, 200, 200, 255);
+                            ImVec2 checkerPos(cellPos.x + x, cellPos.y + y);
+                            ImVec2 checkerEnd(
+                                std::min(cellPos.x + x + checkerSize, cellEnd.x),
+                                std::min(cellPos.y + y + checkerSize, cellEnd.y));
+                            drawList->AddRectFilled(checkerPos, checkerEnd, checkerColor);
+                        }
+                    }
+
+                    ImU32 alphaColor = ImGui::ColorConvertFloat4ToU32(color);
+                    drawList->AddRectFilled(cellPos, cellEnd, alphaColor);
+                }
+
+                drawList->AddRect(cellPos, cellEnd, IM_COL32(128, 128, 128, 255));
+            }
         }
     }
     
@@ -2002,6 +2264,7 @@ void LutEditor::showPixelGrid()
     // Draw selection overlay
     drawSelectionOverlay(drawList, canvasPos, cellSize);
     
+    ImGui::EndChild();
     ImGui::End();
 }
 
@@ -2030,6 +2293,22 @@ bool LutEditor::Selection::contains(int row, int col) const
         }
         return false;
     }
+}
+
+std::size_t LutEditor::Selection::getPixelCount() const
+{
+    if (!hasSelection)
+    {
+        return 0;
+    }
+    if (!isRectangular)
+    {
+        return pixels.size();
+    }
+
+    const int rowCount = std::abs(end.row - start.row) + 1;
+    const int columnCount = std::abs(end.col - start.col) + 1;
+    return static_cast<std::size_t>(rowCount) * static_cast<std::size_t>(columnCount);
 }
 
 // ------------------------------------------------------------
@@ -2223,32 +2502,51 @@ void LutEditor::clearSelection()
 void LutEditor::drawSelectionOverlay(ImDrawList* drawList, ImVec2 canvasPos, float cellSize)
 {
     if (!selection.hasSelection) return;
-    
-    std::vector<PixelPosition> selectedPixels = selection.getAllPixels();
+
     float gridXOffset = showDebugColumn ? cellSize + 10.0f : 0.0f;
-    
-    for (size_t i = 0; i < selectedPixels.size(); i++)
+
+    if (selection.isRectangular)
     {
-        const PixelPosition& pixel = selectedPixels[i];
-        if (pixel.row >= 0 && pixel.row < dimensions.rows && 
-            pixel.col >= 0 && pixel.col < dimensions.cols)
+        const int firstRow = std::min(selection.start.row, selection.end.row);
+        const int lastRow = std::max(selection.start.row, selection.end.row);
+        const int firstCol = std::min(selection.start.col, selection.end.col);
+        const int lastCol = std::max(selection.start.col, selection.end.col);
+        if (firstRow < 0 || lastRow >= dimensions.rows || firstCol < 0 || lastCol >= dimensions.cols)
+            return;
+
+        const ImVec2 selectionMin(
+            canvasPos.x + firstCol * cellSize + gridXOffset,
+            canvasPos.y + firstRow * cellSize);
+        const ImVec2 selectionMax(
+            canvasPos.x + (lastCol + 1) * cellSize + gridXOffset,
+            canvasPos.y + (lastRow + 1) * cellSize);
+        drawList->AddRectFilled(selectionMin, selectionMax, IM_COL32(255, 255, 0, 50));
+        drawList->AddRect(selectionMin, selectionMax, IM_COL32(255, 255, 0, 255), 0.0f, 0, 3.0f);
+        return;
+    }
+
+    const ImVec2 clipMin = drawList->GetClipRectMin();
+    const ImVec2 clipMax = drawList->GetClipRectMax();
+    for (const PixelPosition& pixel : selection.pixels)
+    {
+        if (pixel.row < 0 || pixel.row >= dimensions.rows ||
+            pixel.col < 0 || pixel.col >= dimensions.cols)
         {
-            ImVec2 cellPos = ImVec2(
-                canvasPos.x + pixel.col * cellSize + gridXOffset,
-                canvasPos.y + pixel.row * cellSize
-            );
-            
-            ImVec2 cellEnd = ImVec2(
-                cellPos.x + cellSize,
-                cellPos.y + cellSize
-            );
-            
-            // Draw selection border (thick yellow border)
-            drawList->AddRect(cellPos, cellEnd, IM_COL32(255, 255, 0, 255), 0.0f, 0, 3.0f);
-            
-            // Draw selection overlay (semi-transparent yellow)
-            drawList->AddRectFilled(cellPos, cellEnd, IM_COL32(255, 255, 0, 50));
+            continue;
         }
+
+        const ImVec2 cellMin(
+            canvasPos.x + pixel.col * cellSize + gridXOffset,
+            canvasPos.y + pixel.row * cellSize);
+        const ImVec2 cellMax(cellMin.x + cellSize, cellMin.y + cellSize);
+        if (cellMax.x < clipMin.x || cellMin.x > clipMax.x ||
+            cellMax.y < clipMin.y || cellMin.y > clipMax.y)
+        {
+            continue;
+        }
+
+        drawList->AddRectFilled(cellMin, cellMax, IM_COL32(255, 255, 0, 50));
+        drawList->AddRect(cellMin, cellMax, IM_COL32(255, 255, 0, 255), 0.0f, 0, 3.0f);
     }
 }
 

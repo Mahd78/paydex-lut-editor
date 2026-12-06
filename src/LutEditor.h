@@ -4,6 +4,7 @@
 #include "UpdateChecker.h"
 #include <string>
 #include <vector>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <array>
@@ -45,9 +46,11 @@ public:
 
     bool loadEXR(const std::string& path);
     bool loadDDS(const std::string& path);
+    bool loadImage(const std::string& path);
     bool createNewLUT(int rows, int cols);
     bool saveDDS(const std::string& path);
     bool saveEXR(const std::string& path);
+    bool savePNG(const std::string& path);
     void draw();
     
     // Quick save functionality (CTRL+S)
@@ -110,6 +113,7 @@ private:
         }
         
         bool contains(int row, int col) const;
+        std::size_t getPixelCount() const;
         std::vector<PixelPosition> getAllPixels() const;
     } selection;
 
@@ -155,6 +159,9 @@ private:
     
     // UI state
     bool exrLoaded = false;
+    bool imageLoaded = false;
+    bool currentDdsQuickSaveCompatible = false;
+    bool currentPngQuickSaveCompatible = false;
     float fontSize;
     bool mappingsLoaded = false;
     bool groupByRows = true;  // Toggle between row and column grouping

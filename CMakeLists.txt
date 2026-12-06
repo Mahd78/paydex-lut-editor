@@ -47,6 +47,7 @@ set(SOURCES
     src/ExrWriter.cpp
     src/DdsWriter.cpp
     src/DdsReader.cpp
+    src/WicImageCodec.cpp
     src/FileDialog.cpp
     src/Logger.cpp
     src/UpdateChecker.cpp
@@ -73,6 +74,8 @@ target_link_libraries(paydex-lut-editor
 
 # On Windows, set the subsystem to Windows to prevent console window from appearing
 if(WIN32)
+    target_link_libraries(paydex-lut-editor PRIVATE windowscodecs ole32)
+
     set_target_properties(paydex-lut-editor PROPERTIES
         WIN32_EXECUTABLE TRUE
     )

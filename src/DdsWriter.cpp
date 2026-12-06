@@ -3,6 +3,9 @@
 #include <iostream>
 #include <fstream>
 #include <exception>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <string>
 #include <cstring>
 
@@ -51,13 +54,12 @@ struct DXT10Header {
 const uint32_t HEADER_FLAG_CAPS = 0x1;
 const uint32_t HEADER_FLAG_HEIGHT = 0x2;
 const uint32_t HEADER_FLAG_WIDTH = 0x4;
+const uint32_t HEADER_FLAG_PITCH = 0x8;
 const uint32_t HEADER_FLAG_PIXEL_FORMAT = 0x1000;
 const uint32_t HEADER_FLAG_MIPMAP_COUNT = 0x20000;
 
 const uint32_t PIXEL_FORMAT_FLAG_FOURCC = 0x4;
 
-const uint32_t CAPS_FLAG = 0x1000;
-const uint32_t CAPS_MIPMAP = 0x400000;
 const uint32_t CAPS_TEXTURE = 0x1000;
 
 const uint32_t DXGI_FORMAT_R32G32B32A32_FLOAT = 2;
@@ -69,8 +71,29 @@ bool DdsWriter::save(const std::string& path,
 {
     try
     {
-        const int width = dimensions.rows;
-        const int height = dimensions.cols;
+        if (dimensions.rows <= 0 || dimensions.cols <= 0 ||
+            lut.size() != static_cast<std::size_t>(dimensions.rows))
+        {
+            std::cerr << "Invalid dimensions or row count for DDS export" << std::endl;
+            return false;
+        }
+        for (const auto& row : lut)
+        {
+            if (row.size() != static_cast<std::size_t>(dimensions.cols))
+            {
+                std::cerr << "LUT column count mismatch for DDS export" << std::endl;
+                return false;
+            }
+        }
+
+        const int width = dimensions.cols;
+        const int height = dimensions.rows;
+        const uint64_t rowPitch = static_cast<uint64_t>(width) * sizeof(float) * 4;
+        if (rowPitch > std::numeric_limits<uint32_t>::max())
+        {
+            std::cerr << "DDS row pitch exceeds the format limit" << std::endl;
+            return false;
+        }
 
         std::cout << "Saving DDS with dimensions: " << width << "x" << height << std::endl;
 
@@ -88,11 +111,12 @@ bool DdsWriter::save(const std::string& path,
         // Create DDS header matching Go implementation
         DDSHeader header = {};
         header.size = 124;
-        header.flags = HEADER_FLAG_CAPS | HEADER_FLAG_HEIGHT | HEADER_FLAG_WIDTH | 
+        header.flags = HEADER_FLAG_CAPS | HEADER_FLAG_HEIGHT | HEADER_FLAG_WIDTH |
+                      HEADER_FLAG_PITCH |
                       HEADER_FLAG_PIXEL_FORMAT | HEADER_FLAG_MIPMAP_COUNT;
         header.width = static_cast<uint32_t>(width);
         header.height = static_cast<uint32_t>(height);
-        header.pitchOrLinearSize = 0;
+        header.pitchOrLinearSize = static_cast<uint32_t>(rowPitch);
         header.depth = 0;
         header.mipMapCount = 1;
         
@@ -111,7 +135,7 @@ bool DdsWriter::save(const std::string& path,
         header.pixelFormat.bBitMask = 0;
         header.pixelFormat.aBitMask = 0;
 
-        header.caps = CAPS_FLAG | CAPS_MIPMAP | CAPS_TEXTURE;
+        header.caps = CAPS_TEXTURE;
         header.caps2 = 0;
         header.caps3 = 0;
         header.caps4 = 0;

@@ -1,19 +1,17 @@
 #pragma once
 
-#include <string>
-#include <array>
+#include <cstdint>
 #include <vector>
 
-// One cell in the LUT grid (RGBA values + per-channel descriptions)
+constexpr std::uint64_t MAX_EDITABLE_PIXEL_COUNT = 16'777'216;
+
+// One texel in the editable RGBA grid.
 struct LUTEntry
 {
     float r = 0.0f;
     float g = 0.0f;
     float b = 0.0f;
     float a = 0.0f;
-
-    // descriptions[0] = R, [1] = G, [2] = B, [3] = A
-    std::array<std::string, 4> descriptions;
 };
 
 // Dynamic LUT dimensions

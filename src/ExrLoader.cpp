@@ -42,9 +42,21 @@ bool ExrLoader::load(const std::string& path,
         Imf::RgbaInputFile file(path.c_str());
         Imath::Box2i dw = file.dataWindow();
 
-        int width  = dw.max.x - dw.min.x + 1;
-        int height = dw.max.y - dw.min.y + 1;
+        const int64_t width64 = static_cast<int64_t>(dw.max.x) - dw.min.x + 1;
+        const int64_t height64 = static_cast<int64_t>(dw.max.y) - dw.min.y + 1;
 
+        if (width64 <= 0 || height64 <= 0 ||
+            width64 > static_cast<int64_t>(MAX_EDITABLE_PIXEL_COUNT) ||
+            height64 > static_cast<int64_t>(MAX_EDITABLE_PIXEL_COUNT) ||
+            static_cast<uint64_t>(width64) * static_cast<uint64_t>(height64) >
+                MAX_EDITABLE_PIXEL_COUNT)
+        {
+            LOG_ERROR("EXR dimensions are invalid or exceed the 16-megapixel editing limit.");
+            return false;
+        }
+
+        const int width = static_cast<int>(width64);
+        const int height = static_cast<int>(height64);
         std::cout << "Loading EXR with dimensions: " << width << "x" << height << std::endl;
 
         // Update dimensions based on actual file size
@@ -97,9 +109,20 @@ bool ExrLoader::loadFromMemory(const std::vector<char>& buffer, LUTGrid& lut, LU
         Imf::RgbaInputFile file(stream);
         Imath::Box2i dw = file.dataWindow();
 
-        dimensions.cols = dw.max.x - dw.min.x + 1;
-        dimensions.rows = dw.max.y - dw.min.y + 1;
+        const int64_t width64 = static_cast<int64_t>(dw.max.x) - dw.min.x + 1;
+        const int64_t height64 = static_cast<int64_t>(dw.max.y) - dw.min.y + 1;
+        if (width64 <= 0 || height64 <= 0 ||
+            width64 > static_cast<int64_t>(MAX_EDITABLE_PIXEL_COUNT) ||
+            height64 > static_cast<int64_t>(MAX_EDITABLE_PIXEL_COUNT) ||
+            static_cast<uint64_t>(width64) * static_cast<uint64_t>(height64) >
+                MAX_EDITABLE_PIXEL_COUNT)
+        {
+            LOG_ERROR("EXR dimensions are invalid or exceed the 16-megapixel editing limit.");
+            return false;
+        }
 
+        dimensions.cols = static_cast<int>(width64);
+        dimensions.rows = static_cast<int>(height64);
         std::vector<Imf::Rgba> pixels(dimensions.cols * dimensions.rows);
         file.setFrameBuffer(&pixels[0] - dw.min.x - dw.min.y * dimensions.cols, 1, dimensions.cols);
         file.readPixels(dw.min.y, dw.max.y);

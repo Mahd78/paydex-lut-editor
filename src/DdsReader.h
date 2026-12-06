@@ -10,5 +10,6 @@ public:
     // Load dynamic LUT grid from DDS
     static bool load(const std::string& path,
                      LUTGrid& lut,
-                     LUTDimensions& dimensions);
+                     LUTDimensions& dimensions,
+                     bool* isRgba32Float = nullptr);
 };

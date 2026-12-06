@@ -190,7 +190,7 @@ int main(int argc, char* argv[])
         LutEditor editor;
         if (argc > 1)
         {
-            editor.loadEXR(argv[1]);  // load EXR if given as argument
+            editor.handleDroppedFile(argv[1]);
         }
         LOG_INFO("LUT Editor initialized successfully");
 
