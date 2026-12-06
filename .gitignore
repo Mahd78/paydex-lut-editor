@@ -1,106 +1,18 @@
-# Build directories
-build/
-out/
-cmake-build-*/
+# Node / Vite
+node_modules/
+dist/
+dist-ssr/
+*.local
 
-# Compiled Object files
-*.o
-*.obj
+# Rust / Tauri
+src-tauri/target/
+target/
 
-# Precompiled Headers
-*.gch
-*.pch
+# Testing & Playwright
+.playwright-cli/
 
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
-
-# Debug files
-*.dSYM/
-*.su
-*.idb
-*.pdb
-
-# CMake
-CMakeLists.txt.user
-CMakeCache.txt
-CMakeFiles
-CMakeScripts
-Testing
-Makefile
-cmake_install.cmake
-install_manifest.txt
-compile_commands.json
-CTestTestfile.cmake
-_deps
-
-# Visual Studio
-.vs/
-*.vcxproj.user
-*.vcxproj.filters
-*.sln.docstates
-*.suo
-*.user
-*.userosscache
-*.sln.docstates
-
-# Visual Studio Code
-.vscode/
-*.code-workspace
-
-# CLion
-.idea/
-
-# Qt Creator
-CMakeLists.txt.user*
-
-# Conan
-conandata.yml
-conanfile.txt
-conaninfo.txt
-conanbuildinfo.*
-
-# Log files
-*.log
-
-# Temporary files
-*.tmp
-*.temp
-*~
-
-# OS generated files
+# OS / Editor
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
-
-# ImGui settings
-imgui.ini
-
-# DDS and EXR test files (if they are generated/temporary)
-# *.dds
-# *.exr
-
-# Backup files
-*.bak
-*.backup
-*~
+*.log
+*.tmp

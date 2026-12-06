@@ -1,0 +1,5 @@
+{
+  "name": "Paydex Studio",
+  "description": "Standalone Helldivers 2 modding studio for LUT material painting, BC7 DDS texture authoring, custom emotes & bone animations, and direct .patch_0 mod packaging.",
+  "requestFramePermissions": []
+}
