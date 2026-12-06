@@ -1,67 +1,56 @@
-name: Build Native Windows Executable
+name: Build Windows Release
 
 on:
   push:
-    branches: [main, master]
-    tags: ["v*"]
+    branches: [ "**" ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build-windows:
-    name: Windows x64 Native (.exe / NSIS / MSI)
     runs-on: windows-latest
-    permissions:
-      contents: write
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
     steps:
-      - name: Checkout repository
+      - name: Checkout repository and submodules
         uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          submodules: recursive
 
-      - name: Setup Rust stable
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
+      - name: Setup MSVC
+        uses: microsoft/setup-msbuild@v2
 
-      - name: Generate Cargo lockfile for caching
-        run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+      - name: Install C++ dependencies via vcpkg
+        shell: pwsh
+        run: |
+          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $vcpkgRoot) { $vcpkgRoot = "C:\vcpkg" }
+          "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & "$vcpkgRoot\vcpkg.exe" install openexr sdl2 cpr nlohmann-json --triplet x64-windows-static
 
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri -> target"
+      - name: Configure with CMake
+        shell: pwsh
+        run: |
+          cmake -B build -S . `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static
 
-      - name: Install frontend dependencies
-        run: npm install --no-audit --no-fund
+      - name: Build Release executable
+        run: cmake --build build --config Release
 
-      - name: Verify TypeScript & Vite build
-        run: npm run lint && npm run build
+      - name: Stage release bundle
+        shell: pwsh
+        run: |
+          $stage = "release-bundle"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Get-ChildItem -Path build -Filter "*.exe" -Recurse | Copy-Item -Destination $stage -Force
+          if (Test-Path "mappings") {
+            Copy-Item -Path "mappings" -Destination "$stage\mappings" -Recurse -Force
+          }
 
-      - name: Build Tauri v2 Windows Installer & Portable Binary
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          projectPath: .
-          tauriScript: npm run tauri
-          tagName: v__VERSION__
-          releaseName: "Paydex Studio v__VERSION__"
-          releaseBody: "Native Windows x64 installer (.exe / .msi) and standalone binary for Paydex Studio."
-          releaseDraft: false
-          prerelease: false
-
-      - name: Upload Windows executable & installers as workflow artifact
+      - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Paydex-Studio-Windows-x64
-          path: |
-            src-tauri/target/release/paydex-studio.exe
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/msi/*.msi
-          if-no-files-found: warn
+          name: paydex-lut-editor-windows-x64
+          path: release-bundle/
+          if-no-files-found: error
