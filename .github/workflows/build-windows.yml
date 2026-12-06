@@ -2,9 +2,9 @@ name: Build Windows Release
 
 on:
   push:
-    branches: [ "**" ]
+    branches: [ main, v2-core ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, v2-core ]
   workflow_dispatch:
 
 jobs:
