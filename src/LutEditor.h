@@ -135,6 +135,16 @@ private:
     void showModBrowserWindowUI();
     bool scanModAssets(const std::string& folderPath);
     bool exportCurrentModAssetCopy(const std::string& outputRoot);
+    bool exportModAssetCopy(const std::string& sourcePath, const LUTGrid& pixels,
+                            const LUTDimensions& assetDimensions, const std::string& outputRoot);
+    bool exportModFolderCopy(const std::string& outputParent);
+    bool isModAssetPath(const std::string& path) const;
+    bool isFileWithinRoot(const std::string& path, const std::string& root) const;
+    void preserveActiveModAssetEdits();
+    void restoreModAssetEditsForCurrentFile();
+    bool setLoadedTexture(const std::string& path, LUTGrid&& loadedPixels,
+                          const LUTDimensions& loadedDimensions, bool isImage,
+                          bool ddsQuickSaveCompatible);
     void flipTexture(bool horizontal);
     void flipTextureWithUndo(bool horizontal);
     bool isColorColumn(int columnNum) const;
@@ -214,9 +224,22 @@ private:
         UndoRedoAction(Type type, const std::string& desc) 
             : actionType(type), description(desc) {}
     };
+
+    struct ModAssetEditState
+    {
+        std::string sourcePath;
+        std::string sourceRoot;
+        LUTGrid pixels;
+        LUTDimensions dimensions;
+        std::deque<std::shared_ptr<UndoRedoAction>> undo;
+        std::deque<std::shared_ptr<UndoRedoAction>> redo;
+    };
     
     std::deque<std::shared_ptr<UndoRedoAction>> undoStack;
     std::deque<std::shared_ptr<UndoRedoAction>> redoStack;
+    std::unordered_map<std::string, ModAssetEditState> modAssetEdits;
+    bool currentAssetHasEdits = false;
+    std::string activeModRootPath;
     static const size_t MAX_UNDO_HISTORY = 100;  // Limit undo history to prevent memory issues
     
     // Undo/Redo methods
@@ -287,6 +310,8 @@ private:
     std::string modRootPath;
     std::vector<std::string> modAssetPaths;
     std::array<char, 256> modAssetSearch;
+    std::string modExportStatus;
+    bool modExportStatusIsError = false;
     
     std::vector<char> loadResource(int resourceId);
     

@@ -21,6 +21,7 @@
 #include <cmath>
 #include <filesystem>
 #include <utility>
+#include <unordered_set>
 #include <vector>
 
 #ifdef _WIN32
@@ -36,6 +37,86 @@ bool isWicImageExtension(const std::string& extension)
     return extension == ".png" || extension == ".jpg" || extension == ".jpeg" ||
         extension == ".bmp" || extension == ".tif" || extension == ".tiff" ||
         extension == ".tga";
+}
+
+bool samePathComponent(const std::filesystem::path& left,
+                       const std::filesystem::path& right)
+{
+#ifdef _WIN32
+    const std::wstring leftComponent = left.native();
+    const std::wstring rightComponent = right.native();
+    return CompareStringOrdinal(leftComponent.c_str(),
+                                static_cast<int>(leftComponent.size()),
+                                rightComponent.c_str(),
+                                static_cast<int>(rightComponent.size()),
+                                TRUE) == CSTR_EQUAL;
+#else
+    return left == right;
+#endif
+}
+
+bool pathIsWithin(const std::filesystem::path& child,
+                  const std::filesystem::path& parent)
+{
+    auto childComponent = child.begin();
+    for (auto parentComponent = parent.begin(); parentComponent != parent.end();
+         ++parentComponent, ++childComponent)
+    {
+        if (childComponent == child.end() ||
+            !samePathComponent(*childComponent, *parentComponent))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool pathRelativeTo(const std::filesystem::path& child,
+                    const std::filesystem::path& parent,
+                    std::filesystem::path& relative)
+{
+    if (!pathIsWithin(child, parent))
+    {
+        return false;
+    }
+
+    relative.clear();
+    auto childComponent = child.begin();
+    for (auto parentComponent = parent.begin(); parentComponent != parent.end();
+         ++parentComponent, ++childComponent)
+    {
+        if (childComponent == child.end())
+        {
+            return false;
+        }
+    }
+    for (; childComponent != child.end(); ++childComponent)
+    {
+        relative /= *childComponent;
+    }
+    return !relative.empty();
+}
+
+std::string modAssetCacheKey(const std::string& path)
+{
+    if (path.empty())
+    {
+        return {};
+    }
+
+    std::error_code error;
+    std::filesystem::path normalized = std::filesystem::weakly_canonical(path, error);
+    if (error)
+    {
+        normalized = std::filesystem::path(path).lexically_normal();
+    }
+
+    std::string key = normalized.string();
+#ifdef _WIN32
+    std::transform(key.begin(), key.end(), key.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+#endif
+    return key;
 }
 }
 
@@ -99,23 +180,7 @@ bool LutEditor::loadEXR(const std::string& path)
         return false;
     }
 
-    lut = std::move(loadedLut);
-    dimensions = loadedDimensions;
-    exrLoaded = true;
-    imageLoaded = false;
-    currentDdsQuickSaveCompatible = false;
-    currentExrPath = path;
-    clearUndoHistory();
-    selection.clear();
-    hasSnappedPixel = false;
-    
-    // Load mappings based on current mapping type
-    loadMappingForType(currentMappingType);
-    
-    // Update export filename based on loaded file
-    updateExportFilename();
-    
-    return true;
+    return setLoadedTexture(path, std::move(loadedLut), loadedDimensions, false, false);
 }
 
 // ------------------------------------------------------------
@@ -132,23 +197,8 @@ bool LutEditor::loadDDS(const std::string& path)
         return false;
     }
 
-    lut = std::move(loadedLut);
-    dimensions = loadedDimensions;
-    exrLoaded = true; // Set to true since we have loaded data
-    imageLoaded = false;
-    currentDdsQuickSaveCompatible = isRgba32Float;
-    currentExrPath = path; // Store the path for reference
-    clearUndoHistory();
-    selection.clear();
-    hasSnappedPixel = false;
-    
-    // Load mappings based on current mapping type
-    loadMappingForType(currentMappingType);
-    
-    // Update export filename based on loaded file
-    updateExportFilename();
-    
-    return true;
+    return setLoadedTexture(path, std::move(loadedLut), loadedDimensions, false,
+                            isRgba32Float);
 }
 
 bool LutEditor::loadImage(const std::string& path)
@@ -161,19 +211,101 @@ bool LutEditor::loadImage(const std::string& path)
         return false;
     }
 
+    return setLoadedTexture(path, std::move(loadedPixels), loadedDimensions, true, false);
+}
+
+bool LutEditor::setLoadedTexture(const std::string& path, LUTGrid&& loadedPixels,
+                                 const LUTDimensions& loadedDimensions, bool isImage,
+                                 bool ddsQuickSaveCompatible)
+{
+    preserveActiveModAssetEdits();
+
     lut = std::move(loadedPixels);
     dimensions = loadedDimensions;
     exrLoaded = true;
-    imageLoaded = true;
-    currentDdsQuickSaveCompatible = false;
+    imageLoaded = isImage;
+    currentDdsQuickSaveCompatible = ddsQuickSaveCompatible;
     currentExrPath = path;
+    activeModRootPath = isModAssetPath(path) ? modRootPath : "";
     clearUndoHistory();
+    currentAssetHasEdits = false;
     selection.clear();
     hasSnappedPixel = false;
     columnMappings.clear();
     mappingsLoaded = false;
+
+    restoreModAssetEditsForCurrentFile();
+    if (!imageLoaded)
+    {
+        loadMappingForType(currentMappingType);
+    }
+
     updateExportFilename();
     return true;
+}
+
+bool LutEditor::isModAssetPath(const std::string& path) const
+{
+    return isFileWithinRoot(path, modRootPath);
+}
+
+bool LutEditor::isFileWithinRoot(const std::string& path, const std::string& rootPath) const
+{
+    if (path.empty() || rootPath.empty())
+    {
+        return false;
+    }
+
+    std::error_code error;
+    const std::filesystem::path root =
+        std::filesystem::weakly_canonical(rootPath, error);
+    if (error)
+    {
+        return false;
+    }
+    const std::filesystem::path asset =
+        std::filesystem::weakly_canonical(path, error);
+    if (error)
+    {
+        return false;
+    }
+    return pathIsWithin(asset, root) && !pathIsWithin(root, asset);
+}
+
+void LutEditor::preserveActiveModAssetEdits()
+{
+    if (!currentAssetHasEdits ||
+        !isFileWithinRoot(currentExrPath, activeModRootPath))
+    {
+        return;
+    }
+
+    ModAssetEditState state;
+    state.sourcePath = currentExrPath;
+    state.sourceRoot = activeModRootPath;
+    state.pixels = std::move(lut);
+    state.dimensions = dimensions;
+    state.undo = std::move(undoStack);
+    state.redo = std::move(redoStack);
+    modAssetEdits[modAssetCacheKey(currentExrPath)] = std::move(state);
+}
+
+void LutEditor::restoreModAssetEditsForCurrentFile()
+{
+    const std::string key = modAssetCacheKey(currentExrPath);
+    const auto found = modAssetEdits.find(key);
+    if (found == modAssetEdits.end())
+    {
+        return;
+    }
+
+    lut = std::move(found->second.pixels);
+    dimensions = found->second.dimensions;
+    activeModRootPath = found->second.sourceRoot;
+    undoStack = std::move(found->second.undo);
+    redoStack = std::move(found->second.redo);
+    currentAssetHasEdits = true;
+    modAssetEdits.erase(found);
 }
 
 // ------------------------------------------------------------
@@ -195,6 +327,7 @@ bool LutEditor::createNewLUT(int rows, int cols)
     // Store old dimensions and grid for undo
     LUTDimensions oldDims = dimensions;
     LUTGrid oldGrid = lut;
+    preserveActiveModAssetEdits();
 
     // Create new dimensions
     dimensions.rows = rows;
@@ -216,6 +349,8 @@ bool LutEditor::createNewLUT(int rows, int cols)
     imageLoaded = false;
     currentDdsQuickSaveCompatible = false;
     currentExrPath = ""; // No file path for new LUT
+    currentAssetHasEdits = false;
+    activeModRootPath.clear();
     mappingsLoaded = false;
     selection.clear();
     hasSnappedPixel = false;
@@ -656,7 +791,14 @@ void LutEditor::draw()
 
     if (ImGui::BeginPopupModal("Confirm File Load", NULL, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        ImGui::Text("Are you sure you want to load a new file?\nAll unsaved changes will be lost.\n");
+        if (isFileWithinRoot(currentExrPath, activeModRootPath))
+        {
+            ImGui::Text("Switch files? Edited textures from this mod remain in the current session.\nExport the mod folder before closing to keep them.\n");
+        }
+        else
+        {
+            ImGui::Text("Are you sure you want to load a new file?\nAll unsaved changes will be lost.\n");
+        }
         ImGui::Separator();
 
         if (ImGui::Button("OK", ImVec2(120, 0)))
@@ -1230,35 +1372,59 @@ bool LutEditor::exportCurrentModAssetCopy(const std::string& outputRoot)
         return false;
     }
 
-    const std::filesystem::path sourcePath =
-        std::filesystem::path(currentExrPath).lexically_normal();
-    const std::filesystem::path sourceRoot =
-        std::filesystem::path(modRootPath).lexically_normal();
-    const std::filesystem::path relativePath = sourcePath.lexically_relative(sourceRoot);
-    if (relativePath.empty() || relativePath.is_absolute() ||
-        *relativePath.begin() == "..")
+    return exportModAssetCopy(currentExrPath, lut, dimensions, outputRoot);
+}
+
+bool LutEditor::exportModAssetCopy(const std::string& sourceFilePath,
+                                   const LUTGrid& pixels,
+                                   const LUTDimensions& assetDimensions,
+                                   const std::string& outputRoot)
+{
+    if (sourceFilePath.empty() || modRootPath.empty())
     {
-        LOG_ERROR("The currently loaded asset is not inside the selected mod folder.");
+        LOG_ERROR("Cannot export a mod texture without a source file and selected mod folder.");
         return false;
     }
 
-    std::filesystem::path destinationRoot =
-        std::filesystem::path(outputRoot).lexically_normal();
-    std::error_code samePathError;
-    const bool sameRoot = std::filesystem::equivalent(
-        sourceRoot, destinationRoot, samePathError);
-    if (samePathError)
+    std::error_code error;
+    const std::filesystem::path sourceRoot =
+        std::filesystem::weakly_canonical(modRootPath, error);
+    if (error)
     {
-        LOG_ERROR("Could not verify the mod output folder: " + samePathError.message());
+        LOG_ERROR("Could not resolve the source mod folder: " + error.message());
         return false;
     }
-    const std::filesystem::path outputRelativeToSource =
-        destinationRoot.lexically_relative(sourceRoot);
-    if (destinationRoot.empty() || sameRoot ||
-        (!outputRelativeToSource.empty() && !outputRelativeToSource.is_absolute() &&
-         *outputRelativeToSource.begin() != ".."))
+
+    const std::filesystem::path sourcePath =
+        std::filesystem::weakly_canonical(sourceFilePath, error);
+    if (error)
     {
-        LOG_ERROR("Choose a separate output folder to avoid overwriting the source mod.");
+        LOG_ERROR("Could not resolve the source texture path: " + error.message());
+        return false;
+    }
+    if (!pathIsWithin(sourcePath, sourceRoot) || pathIsWithin(sourceRoot, sourcePath))
+    {
+        LOG_ERROR("The source texture is not inside the selected mod folder.");
+        return false;
+    }
+
+    std::filesystem::path relativePath;
+    if (!pathRelativeTo(sourcePath, sourceRoot, relativePath))
+    {
+        LOG_ERROR("Could not derive the texture path relative to the mod folder.");
+        return false;
+    }
+    const std::filesystem::path destinationRoot =
+        std::filesystem::weakly_canonical(outputRoot, error);
+    if (error || !std::filesystem::is_directory(destinationRoot, error) || error)
+    {
+        LOG_ERROR("Could not access the mod output folder" +
+                  (error ? ": " + error.message() : "."));
+        return false;
+    }
+    if (pathIsWithin(destinationRoot, sourceRoot))
+    {
+        LOG_ERROR("Choose an output folder that is not the source mod folder or one of its subfolders.");
         return false;
     }
 
@@ -1272,6 +1438,22 @@ bool LutEditor::exportCurrentModAssetCopy(const std::string& outputRoot)
         if (isWicImageExtension(extension))
         {
             destinationPath.replace_extension(".png");
+            if (extension != ".png")
+            {
+                std::filesystem::path sourcePngPath = sourcePath;
+                sourcePngPath.replace_extension(".png");
+                if (std::filesystem::exists(sourcePngPath, error))
+                {
+                    LOG_ERROR("Cannot convert " + sourcePath.filename().string() +
+                              " because a PNG with the same output path already exists in the mod.");
+                    return false;
+                }
+                if (error)
+                {
+                    LOG_ERROR("Could not check for a PNG conversion collision: " + error.message());
+                    return false;
+                }
+            }
         }
         else
         {
@@ -1280,7 +1462,6 @@ bool LutEditor::exportCurrentModAssetCopy(const std::string& outputRoot)
         }
     }
 
-    std::error_code error;
     std::filesystem::create_directories(destinationPath.parent_path(), error);
     if (error)
     {
@@ -1292,19 +1473,19 @@ bool LutEditor::exportCurrentModAssetCopy(const std::string& outputRoot)
     bool success = false;
     if (extension == ".exr")
     {
-        success = saveEXR(destinationPath.string());
+        success = ExrWriter::save(destinationPath.string(), pixels, assetDimensions);
     }
     else if (extension == ".dds")
     {
-        success = saveDDS(destinationPath.string());
+        success = DdsWriter::save(destinationPath.string(), pixels, assetDimensions);
     }
     else if (extension == ".tga")
     {
-        success = saveTGA(destinationPath.string());
+        success = WicImageCodec::saveTga(destinationPath.string(), pixels, assetDimensions);
     }
     else
     {
-        success = savePNG(destinationPath.string());
+        success = WicImageCodec::savePng(destinationPath.string(), pixels, assetDimensions);
     }
 
     if (!success)
@@ -1313,6 +1494,272 @@ bool LutEditor::exportCurrentModAssetCopy(const std::string& outputRoot)
     }
 
     LOG_INFO("Exported mod texture copy: " + destinationPath.string());
+    return true;
+}
+
+bool LutEditor::exportModFolderCopy(const std::string& outputParent)
+{
+    modExportStatus.clear();
+    modExportStatusIsError = false;
+
+    const auto fail = [this](const std::string& message)
+    {
+        modExportStatus = message;
+        modExportStatusIsError = true;
+        LOG_ERROR(message);
+        return false;
+    };
+
+    if (modRootPath.empty() || !exrLoaded || currentExrPath.empty())
+    {
+        return fail("Open an asset from the Mod Asset Browser before exporting a mod folder copy.");
+    }
+
+    std::error_code error;
+    const std::filesystem::path sourceRoot =
+        std::filesystem::weakly_canonical(modRootPath, error);
+    if (error || !std::filesystem::is_directory(sourceRoot, error) || error)
+    {
+        return fail("Could not access the selected mod folder" +
+                    (error ? ": " + error.message() : "."));
+    }
+
+    const std::filesystem::path currentPath =
+        std::filesystem::weakly_canonical(currentExrPath, error);
+    if (error)
+    {
+        return fail("Could not resolve the currently loaded asset: " + error.message());
+    }
+    std::filesystem::path relativeAssetPath;
+    if (!pathRelativeTo(currentPath, sourceRoot, relativeAssetPath))
+    {
+        return fail("The currently loaded asset is not inside the selected mod folder.");
+    }
+
+    const std::filesystem::path outputParentPath =
+        std::filesystem::weakly_canonical(outputParent, error);
+    if (error || !std::filesystem::is_directory(outputParentPath, error) || error)
+    {
+        return fail("Could not access the selected output parent folder" +
+                    (error ? ": " + error.message() : "."));
+    }
+
+    const std::string sourceFolderName = sourceRoot.filename().string();
+    if (sourceFolderName.empty())
+    {
+        return fail("Could not determine a name for the source mod folder.");
+    }
+
+    const std::filesystem::path destinationRoot =
+        outputParentPath / (sourceFolderName + "-edited");
+    const std::filesystem::path normalizedDestination =
+        std::filesystem::weakly_canonical(destinationRoot, error);
+    if (error)
+    {
+        return fail("Could not resolve the destination folder: " + error.message());
+    }
+
+    if (normalizedDestination == sourceRoot ||
+         pathIsWithin(normalizedDestination, sourceRoot) ||
+         pathIsWithin(sourceRoot, normalizedDestination))
+    {
+        return fail("Choose an output parent that keeps the new mod copy separate from the source.");
+    }
+
+    if (std::filesystem::exists(destinationRoot, error))
+    {
+        return fail("The destination already exists; choose another output parent: " +
+                    destinationRoot.string());
+    }
+    if (error)
+    {
+        return fail("Could not check the destination folder: " + error.message());
+    }
+
+    std::filesystem::path stagingRoot = destinationRoot;
+    stagingRoot += ".paydex-tmp";
+    if (std::filesystem::exists(stagingRoot, error))
+    {
+        return fail("A temporary export folder already exists; remove or rename it first: " +
+                    stagingRoot.string());
+    }
+    if (error)
+    {
+        return fail("Could not check the temporary export folder: " + error.message());
+    }
+
+    if (!std::filesystem::create_directory(stagingRoot, error) || error)
+    {
+        return fail("Could not create the temporary export folder" +
+                    (error ? ": " + error.message() : "."));
+    }
+
+    const auto cleanupStaging = [&stagingRoot]()
+    {
+        std::error_code cleanupError;
+        std::filesystem::remove_all(stagingRoot, cleanupError);
+        return cleanupError;
+    };
+    const auto failAndCleanup = [this, &cleanupStaging](const std::string& message)
+    {
+        std::string fullMessage = message;
+        const std::error_code cleanupError = cleanupStaging();
+        if (cleanupError)
+        {
+            fullMessage += " Temporary output cleanup also failed: " + cleanupError.message();
+        }
+        modExportStatus = fullMessage;
+        modExportStatusIsError = true;
+        LOG_ERROR(fullMessage);
+        return false;
+    };
+
+    std::filesystem::recursive_directory_iterator iterator(sourceRoot, error);
+    const std::filesystem::recursive_directory_iterator end;
+    if (error)
+    {
+        return failAndCleanup("Could not scan the source mod folder: " + error.message());
+    }
+
+    while (iterator != end)
+    {
+        const std::filesystem::directory_entry& entry = *iterator;
+        const std::filesystem::file_status status = entry.symlink_status(error);
+        if (error)
+        {
+            return failAndCleanup("Could not inspect a source mod entry: " + error.message());
+        }
+        if (std::filesystem::is_symlink(status))
+        {
+            return failAndCleanup("The mod folder contains a symbolic link; export was stopped to avoid copying data outside the mod.");
+        }
+
+        const std::filesystem::path relativePath = entry.path().lexically_relative(sourceRoot);
+        const std::filesystem::path destinationPath = stagingRoot / relativePath;
+        if (std::filesystem::is_directory(status))
+        {
+            std::filesystem::create_directories(destinationPath, error);
+            if (error)
+            {
+                return failAndCleanup("Could not create an output subfolder: " + error.message());
+            }
+        }
+        else if (std::filesystem::is_regular_file(status))
+        {
+            std::filesystem::create_directories(destinationPath.parent_path(), error);
+            if (error)
+            {
+                return failAndCleanup("Could not create an output subfolder: " + error.message());
+            }
+
+            if (!std::filesystem::copy_file(entry.path(), destinationPath,
+                                            std::filesystem::copy_options::none, error) ||
+                error)
+            {
+                return failAndCleanup("Could not copy " + relativePath.string() +
+                                      (error ? ": " + error.message() : "."));
+            }
+        }
+        else
+        {
+            return failAndCleanup("The mod folder contains an unsupported filesystem entry: " +
+                                  relativePath.string());
+        }
+
+        iterator.increment(error);
+        if (error)
+        {
+            return failAndCleanup("Could not continue scanning the source mod folder: " +
+                                  error.message());
+        }
+    }
+
+    std::vector<std::filesystem::path> convertedSourcePaths;
+    std::unordered_set<std::string> convertedOutputKeys;
+    const auto saveSessionAsset = [&](const std::string& assetPath,
+                                      const LUTGrid& pixels,
+                                      const LUTDimensions& assetDimensions)
+    {
+        std::string extension = std::filesystem::path(assetPath).extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        const bool convertsToPng =
+            extension != ".exr" && extension != ".dds" && extension != ".tga" &&
+            extension != ".png" && isWicImageExtension(extension);
+        std::filesystem::path relativePath;
+        if (convertsToPng)
+        {
+            std::error_code pathError;
+            const std::filesystem::path normalizedAsset =
+                std::filesystem::weakly_canonical(assetPath, pathError);
+            if (pathError || !pathRelativeTo(normalizedAsset, sourceRoot, relativePath))
+            {
+                return false;
+            }
+            std::filesystem::path convertedPath = relativePath;
+            convertedPath.replace_extension(".png");
+            if (!convertedOutputKeys.insert(
+                    modAssetCacheKey((stagingRoot / convertedPath).string())).second)
+            {
+                LOG_ERROR("Multiple mod textures convert to the same PNG output path: " +
+                          convertedPath.string());
+                return false;
+            }
+        }
+
+        if (!exportModAssetCopy(assetPath, pixels, assetDimensions, stagingRoot.string()))
+        {
+            return false;
+        }
+        if (convertsToPng)
+        {
+            convertedSourcePaths.push_back(std::move(relativePath));
+        }
+        return true;
+    };
+
+    size_t cachedEditsExported = 0;
+    for (const auto& [key, state] : modAssetEdits)
+    {
+        if (!isModAssetPath(state.sourcePath) ||
+            key == modAssetCacheKey(currentExrPath))
+        {
+            continue;
+        }
+        if (!saveSessionAsset(state.sourcePath, state.pixels, state.dimensions))
+        {
+            return failAndCleanup("Could not write a cached texture edit into the mod copy.");
+        }
+        ++cachedEditsExported;
+    }
+
+    if (!saveSessionAsset(currentExrPath, lut, dimensions))
+    {
+        return failAndCleanup("Could not write the active texture into the mod copy.");
+    }
+
+    for (const std::filesystem::path& relativePath : convertedSourcePaths)
+    {
+        std::filesystem::remove(stagingRoot / relativePath, error);
+        if (error)
+        {
+            return failAndCleanup("Could not remove a converted source texture from the mod copy: " +
+                                  error.message());
+        }
+    }
+
+    std::filesystem::rename(stagingRoot, destinationRoot, error);
+    if (error)
+    {
+        return failAndCleanup("Could not finalize the mod folder copy: " + error.message());
+    }
+
+    const size_t activeEditCount = currentAssetHasEdits ? 1 : 0;
+    modExportStatus = "Exported the mod folder with " +
+        std::to_string(cachedEditsExported + activeEditCount) +
+        " edited texture(s): " + destinationRoot.string();
+    modExportStatusIsError = false;
+    LOG_INFO(modExportStatus);
     return true;
 }
 
@@ -1352,10 +1799,43 @@ void LutEditor::showModBrowserWindowUI()
     {
         ImGui::SetTooltip("Exports the edited asset to a separate folder while keeping its relative path.");
     }
+    if (ImGui::Button("Export Edited Mod Folder Copy"))
+    {
+        const std::string outputParent =
+            FileDialog::selectFolder("Choose a parent folder for the new mod copy");
+        if (!outputParent.empty())
+        {
+            exportModFolderCopy(outputParent);
+        }
+    }
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("Copies the full extracted mod and writes every texture edited in this session into the copy. The new folder is named <mod>-edited; large mods may take time.");
+    }
+    if (!modExportStatus.empty())
+    {
+        ImGui::TextColored(modExportStatusIsError ? ImVec4(1.0f, 0.35f, 0.35f, 1.0f)
+                                                 : ImVec4(0.35f, 0.85f, 0.45f, 1.0f),
+                           "%s", modExportStatus.c_str());
+    }
 
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputTextWithHint("##ModAssetSearch", "Filter by file name or path", modAssetSearch.data(), modAssetSearch.size());
-    ImGui::Text("%zu supported textures", modAssetPaths.size());
+    size_t cachedEditCount = 0;
+    const std::string activeAssetKey =
+        currentExrPath.empty() ? std::string() : modAssetCacheKey(currentExrPath);
+    for (const auto& entry : modAssetEdits)
+    {
+        if (entry.first != activeAssetKey &&
+            isModAssetPath(entry.second.sourcePath))
+        {
+            ++cachedEditCount;
+        }
+    }
+    const size_t activeEditCount =
+        currentAssetHasEdits && isModAssetPath(currentExrPath) ? 1 : 0;
+    ImGui::Text("%zu supported textures; %zu edited in this session",
+                modAssetPaths.size(), cachedEditCount + activeEditCount);
     ImGui::Separator();
 
     const bool assetListVisible = ImGui::BeginChild("ModAssetList", ImVec2(0, 0), true);
@@ -2932,6 +3412,7 @@ void LutEditor::pushUndoAction(std::shared_ptr<UndoRedoAction> action)
     
     // Add to undo stack
     undoStack.push_back(action);
+    currentAssetHasEdits = true;
     
     // Limit undo history to prevent memory issues
     while (undoStack.size() > MAX_UNDO_HISTORY)
