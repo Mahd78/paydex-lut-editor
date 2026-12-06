@@ -51,6 +51,7 @@ public:
     bool saveDDS(const std::string& path);
     bool saveEXR(const std::string& path);
     bool savePNG(const std::string& path);
+    bool saveTGA(const std::string& path);
     void draw();
     
     // Quick save functionality (CTRL+S)
@@ -133,6 +134,9 @@ private:
     void showScratchPixelWindowUI(); // Scratch pixel window
     void showModBrowserWindowUI();
     bool scanModAssets(const std::string& folderPath);
+    bool exportCurrentModAssetCopy(const std::string& outputRoot);
+    void flipTexture(bool horizontal);
+    void flipTextureWithUndo(bool horizontal);
     bool isColorColumn(int columnNum) const;
     bool isColorRow(int rowNum) const;
     
@@ -161,7 +165,6 @@ private:
     bool exrLoaded = false;
     bool imageLoaded = false;
     bool currentDdsQuickSaveCompatible = false;
-    bool currentPngQuickSaveCompatible = false;
     float fontSize;
     bool mappingsLoaded = false;
     bool groupByRows = true;  // Toggle between row and column grouping
@@ -186,7 +189,8 @@ private:
         {
             PixelChange,        // Single pixel value change
             MultiPixelChange,   // Multiple pixels changed (e.g., paste operation)
-            GridResize          // Grid dimensions changed
+            GridResize,         // Grid dimensions changed
+            GridFlip            // Reversible horizontal or vertical texture flip
         };
         
         Type actionType;
@@ -205,6 +209,7 @@ private:
         LUTDimensions oldDimensions;
         LUTDimensions newDimensions;
         LUTGrid oldGrid;  // Store the entire old grid for resize operations
+        bool flipHorizontal = true;
         
         UndoRedoAction(Type type, const std::string& desc) 
             : actionType(type), description(desc) {}

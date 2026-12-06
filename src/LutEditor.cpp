@@ -34,7 +34,8 @@ namespace
 bool isWicImageExtension(const std::string& extension)
 {
     return extension == ".png" || extension == ".jpg" || extension == ".jpeg" ||
-        extension == ".bmp" || extension == ".tif" || extension == ".tiff";
+        extension == ".bmp" || extension == ".tif" || extension == ".tiff" ||
+        extension == ".tga";
 }
 }
 
@@ -103,7 +104,6 @@ bool LutEditor::loadEXR(const std::string& path)
     exrLoaded = true;
     imageLoaded = false;
     currentDdsQuickSaveCompatible = false;
-    currentPngQuickSaveCompatible = false;
     currentExrPath = path;
     clearUndoHistory();
     selection.clear();
@@ -137,7 +137,6 @@ bool LutEditor::loadDDS(const std::string& path)
     exrLoaded = true; // Set to true since we have loaded data
     imageLoaded = false;
     currentDdsQuickSaveCompatible = isRgba32Float;
-    currentPngQuickSaveCompatible = false;
     currentExrPath = path; // Store the path for reference
     clearUndoHistory();
     selection.clear();
@@ -162,16 +161,11 @@ bool LutEditor::loadImage(const std::string& path)
         return false;
     }
 
-    std::string extension = std::filesystem::path(path).extension().string();
-    std::transform(extension.begin(), extension.end(), extension.begin(),
-                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-
     lut = std::move(loadedPixels);
     dimensions = loadedDimensions;
     exrLoaded = true;
     imageLoaded = true;
     currentDdsQuickSaveCompatible = false;
-    currentPngQuickSaveCompatible = extension == ".png";
     currentExrPath = path;
     clearUndoHistory();
     selection.clear();
@@ -221,7 +215,6 @@ bool LutEditor::createNewLUT(int rows, int cols)
     exrLoaded = true;
     imageLoaded = false;
     currentDdsQuickSaveCompatible = false;
-    currentPngQuickSaveCompatible = false;
     currentExrPath = ""; // No file path for new LUT
     mappingsLoaded = false;
     selection.clear();
@@ -298,6 +291,16 @@ bool LutEditor::savePNG(const std::string& path)
     return WicImageCodec::savePng(path, lut, dimensions);
 }
 
+bool LutEditor::saveTGA(const std::string& path)
+{
+    if (!exrLoaded)
+    {
+        return false;
+    }
+
+    return WicImageCodec::saveTga(path, lut, dimensions);
+}
+
 // ------------------------------------------------------------
 // Quick save (CTRL+S) - saves with same name/extension as originally opened file
 // ------------------------------------------------------------
@@ -306,6 +309,11 @@ bool LutEditor::quickSave()
     if (!exrLoaded || currentExrPath.empty())
     {
         LOG_WARNING("No file loaded or no original file path available for quick save");
+        return false;
+    }
+    if (imageLoaded)
+    {
+        LOG_WARNING("Quick Save is disabled for decoded images because the source encoding and metadata may not be preserved. Export as PNG or TGA to save a converted copy.");
         return false;
     }
 
@@ -337,16 +345,6 @@ bool LutEditor::quickSave()
         }
         LOG_INFO("Quick saving as DDS: " + currentExrPath);
         success = saveDDS(currentExrPath);
-    }
-    else if (extension == "png")
-    {
-        if (!currentPngQuickSaveCompatible)
-        {
-            LOG_WARNING("Quick Save is disabled because this image was converted from another format.");
-            return false;
-        }
-        LOG_INFO("Quick saving as PNG: " + currentExrPath);
-        success = savePNG(currentExrPath);
     }
     else
     {
@@ -619,7 +617,7 @@ void LutEditor::draw()
     else
     {
         ImGui::Separator();
-        ImGui::Text("No file loaded. Use the Options window to load an EXR or DDS file.");
+        ImGui::Text("No file loaded. Use the Options window to load a supported texture file.");
         ImGui::Text("Go to Windows -> Options to access file loading and other settings.");
     }
 
@@ -798,7 +796,7 @@ void LutEditor::showOptionsWindow()
     if (ImGui::Button("Load Image"))
     {
         std::vector<FileDialog::Filter> filters = {
-            {"PNG, JPEG, BMP, TIFF", "*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff"}
+            {"PNG, JPEG, BMP, TIFF, TGA", "*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.tga"}
         };
         std::string filePath = FileDialog::openFile("Open Image Texture", filters);
         if (!filePath.empty())
@@ -899,10 +897,10 @@ void LutEditor::showOptionsWindow()
             ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f),
                                "Ctrl+S disabled: this DDS encoding cannot be preserved. Export as DDS writes RGBA32 float.");
         }
-        else if (isWicImageExtension(loadedExtension) && !currentPngQuickSaveCompatible)
+        else if (isWicImageExtension(loadedExtension))
         {
             ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f),
-                               "Ctrl+S disabled for decoded images. Export as PNG to save a converted copy.");
+                               "Ctrl+S disabled: decoded image encoding and metadata may not be preserved. Export as PNG or TGA to save a converted copy.");
         }
         else
         {
@@ -1012,6 +1010,36 @@ void LutEditor::showOptionsWindow()
 
             std::string filePath = FileDialog::saveFile("Save PNG Texture", filters, "", defaultName);
             if (!filePath.empty() && savePNG(filePath))
+            {
+                const size_t lastSlash = filePath.find_last_of("/\\");
+                const std::string filename =
+                    (lastSlash == std::string::npos) ? filePath : filePath.substr(lastSlash + 1);
+                exportFilename.fill('\0');
+                strncpy(exportFilename.data(), filename.c_str(), exportFilename.size() - 1);
+            }
+        }
+
+        ImGui::SameLine();
+        if (ImGui::Button("Export as TGA"))
+        {
+            std::vector<FileDialog::Filter> filters = {
+                {"TGA Files", "*.tga"}
+            };
+            std::string defaultName = std::string(exportFilename.data());
+            if (defaultName.empty())
+            {
+                defaultName = "output.tga";
+            }
+            else
+            {
+                const size_t lastDot = defaultName.find_last_of('.');
+                defaultName = (lastDot == std::string::npos
+                    ? defaultName
+                    : defaultName.substr(0, lastDot)) + ".tga";
+            }
+
+            std::string filePath = FileDialog::saveFile("Save TGA Texture", filters, "", defaultName);
+            if (!filePath.empty() && saveTGA(filePath))
             {
                 const size_t lastSlash = filePath.find_last_of("/\\");
                 const std::string filename =
@@ -1194,6 +1222,100 @@ bool LutEditor::scanModAssets(const std::string& folderPath)
     return true;
 }
 
+bool LutEditor::exportCurrentModAssetCopy(const std::string& outputRoot)
+{
+    if (!exrLoaded || currentExrPath.empty() || modRootPath.empty())
+    {
+        LOG_ERROR("Open an asset from the Mod Asset Browser before exporting a mod copy.");
+        return false;
+    }
+
+    const std::filesystem::path sourcePath =
+        std::filesystem::path(currentExrPath).lexically_normal();
+    const std::filesystem::path sourceRoot =
+        std::filesystem::path(modRootPath).lexically_normal();
+    const std::filesystem::path relativePath = sourcePath.lexically_relative(sourceRoot);
+    if (relativePath.empty() || relativePath.is_absolute() ||
+        *relativePath.begin() == "..")
+    {
+        LOG_ERROR("The currently loaded asset is not inside the selected mod folder.");
+        return false;
+    }
+
+    std::filesystem::path destinationRoot =
+        std::filesystem::path(outputRoot).lexically_normal();
+    std::error_code samePathError;
+    const bool sameRoot = std::filesystem::equivalent(
+        sourceRoot, destinationRoot, samePathError);
+    if (samePathError)
+    {
+        LOG_ERROR("Could not verify the mod output folder: " + samePathError.message());
+        return false;
+    }
+    const std::filesystem::path outputRelativeToSource =
+        destinationRoot.lexically_relative(sourceRoot);
+    if (destinationRoot.empty() || sameRoot ||
+        (!outputRelativeToSource.empty() && !outputRelativeToSource.is_absolute() &&
+         *outputRelativeToSource.begin() != ".."))
+    {
+        LOG_ERROR("Choose a separate output folder to avoid overwriting the source mod.");
+        return false;
+    }
+
+    std::filesystem::path destinationPath = destinationRoot / relativePath;
+    std::string extension = sourcePath.extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+
+    if (extension != ".exr" && extension != ".dds" && extension != ".tga")
+    {
+        if (isWicImageExtension(extension))
+        {
+            destinationPath.replace_extension(".png");
+        }
+        else
+        {
+            LOG_ERROR("Unsupported source texture format for mod export: " + extension);
+            return false;
+        }
+    }
+
+    std::error_code error;
+    std::filesystem::create_directories(destinationPath.parent_path(), error);
+    if (error)
+    {
+        LOG_ERROR("Could not create mod output folder " +
+                  destinationPath.parent_path().string() + ": " + error.message());
+        return false;
+    }
+
+    bool success = false;
+    if (extension == ".exr")
+    {
+        success = saveEXR(destinationPath.string());
+    }
+    else if (extension == ".dds")
+    {
+        success = saveDDS(destinationPath.string());
+    }
+    else if (extension == ".tga")
+    {
+        success = saveTGA(destinationPath.string());
+    }
+    else
+    {
+        success = savePNG(destinationPath.string());
+    }
+
+    if (!success)
+    {
+        return false;
+    }
+
+    LOG_INFO("Exported mod texture copy: " + destinationPath.string());
+    return true;
+}
+
 void LutEditor::showModBrowserWindowUI()
 {
     if (!ImGui::Begin("Mod Asset Browser", &showModBrowserWindow))
@@ -1216,6 +1338,20 @@ void LutEditor::showModBrowserWindowUI()
     {
         scanModAssets(modRootPath);
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Export Current Asset Copy"))
+    {
+        const std::string outputRoot =
+            FileDialog::selectFolder("Select a separate mod output folder");
+        if (!outputRoot.empty())
+        {
+            exportCurrentModAssetCopy(outputRoot);
+        }
+    }
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("Exports the edited asset to a separate folder while keeping its relative path.");
+    }
 
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputTextWithHint("##ModAssetSearch", "Filter by file name or path", modAssetSearch.data(), modAssetSearch.size());
@@ -1228,7 +1364,7 @@ void LutEditor::showModBrowserWindowUI()
         const std::string filter = modAssetSearch.data();
         if (modAssetPaths.empty())
         {
-            ImGui::TextDisabled("No EXR or DDS files found in this folder.");
+            ImGui::TextDisabled("No supported texture files found in this folder.");
         }
 
         for (size_t index = 0; index < modAssetPaths.size(); ++index)
@@ -1784,6 +1920,15 @@ void LutEditor::showGrid()
     if (imageLoaded || pixelCount > 4096)
     {
         ImGui::Text("Texture mode: select a texel in Pixel Grid to edit its RGBA value.");
+        if (ImGui::Button("Flip Horizontal"))
+        {
+            flipTextureWithUndo(true);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Flip Vertical"))
+        {
+            flipTextureWithUndo(false);
+        }
         if (selection.hasSelection && selection.getPixelCount() == 1)
         {
             PixelPosition pixel = selection.isRectangular ? selection.start : selection.pixels.front();
@@ -1887,6 +2032,38 @@ void LutEditor::showGrid()
 
     ImGui::EndChild();
 }
+
+void LutEditor::flipTexture(bool horizontal)
+{
+    if (horizontal)
+    {
+        for (auto& row : lut)
+        {
+            std::reverse(row.begin(), row.end());
+        }
+    }
+    else
+    {
+        for (int row = 0; row < dimensions.rows / 2; ++row)
+        {
+            std::swap(lut[row], lut[dimensions.rows - row - 1]);
+        }
+    }
+
+    selection.clear();
+    hasSnappedPixel = false;
+}
+
+void LutEditor::flipTextureWithUndo(bool horizontal)
+{
+    auto action = std::make_shared<UndoRedoAction>(
+        UndoRedoAction::Type::GridFlip,
+        horizontal ? "Flip Texture Horizontally" : "Flip Texture Vertically");
+    action->flipHorizontal = horizontal;
+    pushUndoAction(action);
+    flipTexture(horizontal);
+}
+
 // ------------------------------------------------------------
 // Clamp RGBA values to 0-1 range for display
 // ------------------------------------------------------------
@@ -2803,6 +2980,11 @@ void LutEditor::undo()
             lut = action->oldGrid;
             break;
         }
+        case UndoRedoAction::Type::GridFlip:
+        {
+            flipTexture(action->flipHorizontal);
+            break;
+        }
     }
     
     // Move action to redo stack
@@ -2847,10 +3029,15 @@ void LutEditor::redo()
         }
         case UndoRedoAction::Type::GridResize:
         {
-            // Apply new grid dimensions and data
             dimensions = action->newDimensions;
-            // For grid resize, we need to reconstruct the new grid
-            // This is more complex and would need the new grid data stored
+            lut.assign(
+                static_cast<size_t>(dimensions.rows),
+                std::vector<LUTEntry>(static_cast<size_t>(dimensions.cols)));
+            break;
+        }
+        case UndoRedoAction::Type::GridFlip:
+        {
+            flipTexture(action->flipHorizontal);
             break;
         }
     }

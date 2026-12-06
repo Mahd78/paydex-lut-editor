@@ -62,7 +62,7 @@ add_executable(paydex-lut-editor ${SOURCES})
 
 target_include_directories(paydex-lut-editor PRIVATE src include)
 
-target_link_libraries(paydex-lut-editor
+target_link_libraries(paydex-lut-editor PRIVATE
     imgui
     OpenEXR::OpenEXR
     SDL2::SDL2main
