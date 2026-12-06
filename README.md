@@ -17,6 +17,15 @@ A modding tool for Helldivers 2 that allows you to edit Look-Up Tables (LUTs) to
 * **Mappings**: The tool supports the three most common LUT types, including `Material`, `Secondary Cape`, and `Pattern`. (We need more research on these mappings. Got info? Let us know!)
 * **Debug LUT**: You can use the debug LUT when externally editing via Blender in order to apply a bunch of rainbow vomit to your model to determine where each LUT row will apply.
 * **Scratch Pixel**: Use this to find the exact right color you want, then apply it to the grid however you'd like.
+* **Loose Mod Asset Browser**: Scan an extracted mod folder recursively, filter its supported LUT textures, and open them in the editor without navigating each file individually.
+
+---
+
+## Standalone Modding Scope
+
+The Mod Asset Browser currently works with **extracted folders** and opens `.exr` files plus a limited subset of `.dds` textures. DDS support currently covers DX10 `R32G32B32A32_FLOAT`, `R16G16B16A16_FLOAT`, and `R8G8B8A8_UNORM`; it does not yet cover block-compressed DDS formats. Opened files are edited in place when using Quick Save.
+
+This release does **not** yet read or write Helldivers 2 `.pak` archives, edit meshes/material packages, or create/export animations and gestures. Existing community Helldivers 2 archive workflows use a Blender SDK; I found no verified standalone animation/gesture format to target. Native archive support and a verified animation pipeline are future work, not capabilities of this editor today.
 
 ---
 

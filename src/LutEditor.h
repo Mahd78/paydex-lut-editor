@@ -75,6 +75,7 @@ public:
     bool showOptionsWindowFlag = true;    // Show options window by default
     bool showScratchPixelWindow = false; // Scratch pixel window
     bool showPresetsWindow = true;
+    bool showModBrowserWindow = false;
 
 private:
     LUTGrid lut;
@@ -126,6 +127,8 @@ private:
     void showOptionsWindow();  // Options window
     void showPixelGrid();  // New pixel grid window for visual aid
     void showScratchPixelWindowUI(); // Scratch pixel window
+    void showModBrowserWindowUI();
+    bool scanModAssets(const std::string& folderPath);
     bool isColorColumn(int columnNum) const;
     bool isColorRow(int rowNum) const;
     
@@ -269,6 +272,9 @@ private:
 
     std::string droppedFilePath;
     bool showConfirmationModal = false;
+    std::string modRootPath;
+    std::vector<std::string> modAssetPaths;
+    std::array<char, 256> modAssetSearch;
     
     std::vector<char> loadResource(int resourceId);
     

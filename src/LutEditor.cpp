@@ -16,6 +16,7 @@
 #include <sstream>
 #include <limits>
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <vector>
 
@@ -41,6 +42,7 @@ LutEditor::LutEditor()
     // Initialize export filename
     exportFilename.fill('\0');
     strcpy(exportFilename.data(), "output.dds");
+    modAssetSearch.fill('\0');
     
     // Initialize undo/redo system
     clearUndoHistory();
@@ -267,13 +269,15 @@ bool LutEditor::handleDroppedFile(const std::string& filePath)
     }
     
     // if no file is loaded, just load it
-    std::string extension = filePath.substr(filePath.find_last_of(".") + 1);
+    std::string extension = std::filesystem::path(filePath).extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
     bool success = false;
-    if (extension == "exr")
+    if (extension == ".exr")
     {
         success = loadEXR(filePath);
     }
-    else if (extension == "dds")
+    else if (extension == ".dds")
     {
         success = loadDDS(filePath);
     }
@@ -506,6 +510,11 @@ void LutEditor::draw()
     {
         showOptionsWindow();
     }
+
+    if (showModBrowserWindow)
+    {
+        showModBrowserWindowUI();
+    }
     
     // Show pixel grid window if data is loaded
     if (exrLoaded && showPixelGridWindow)
@@ -536,12 +545,14 @@ void LutEditor::draw()
         {
             showConfirmationModal = false;
             
-            std::string extension = droppedFilePath.substr(droppedFilePath.find_last_of(".") + 1);
-            if (extension == "exr")
+            std::string extension = std::filesystem::path(droppedFilePath).extension().string();
+            std::transform(extension.begin(), extension.end(), extension.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            if (extension == ".exr")
             {
                 loadEXR(droppedFilePath);
             }
-            else if (extension == "dds")
+            else if (extension == ".dds")
             {
                 loadDDS(droppedFilePath);
             }
@@ -611,6 +622,18 @@ void LutEditor::showControls()
 void LutEditor::showOptionsWindow()
 {
     ImGui::Begin("Options", nullptr);
+
+    ImGui::Text("Loose Mod Workspace:");
+    ImGui::TextWrapped("Browse extracted mod folders and open supported EXR/DDS textures directly.");
+    if (ImGui::Button("Browse Mod Folder"))
+    {
+        std::string folderPath = FileDialog::selectFolder("Select an extracted mod folder", modRootPath);
+        if (!folderPath.empty() && scanModAssets(folderPath))
+        {
+            showModBrowserWindow = true;
+        }
+    }
+    ImGui::Separator();
     
     // File loading section
     ImGui::Text("File Operations:");
@@ -935,6 +958,120 @@ void LutEditor::showOptionsWindow()
 
     
     
+    ImGui::End();
+}
+
+bool LutEditor::scanModAssets(const std::string& folderPath)
+{
+    std::error_code error;
+    if (!std::filesystem::is_directory(folderPath, error))
+    {
+        LOG_ERROR("Cannot browse mod folder: " + folderPath +
+                  (error ? " (" + error.message() + ")" : " (not a directory)"));
+        return false;
+    }
+
+    std::vector<std::string> discoveredAssets;
+    try
+    {
+        for (const auto& entry : std::filesystem::recursive_directory_iterator(folderPath))
+        {
+            if (!entry.is_regular_file())
+            {
+                continue;
+            }
+
+            std::string extension = entry.path().extension().string();
+            std::transform(extension.begin(), extension.end(), extension.begin(),
+                           [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            if (extension == ".exr" || extension == ".dds")
+            {
+                discoveredAssets.push_back(entry.path().string());
+            }
+        }
+    }
+    catch (const std::filesystem::filesystem_error& e)
+    {
+        LOG_ERROR("Failed while scanning mod folder " + folderPath + ": " + e.what());
+        return false;
+    }
+
+    std::sort(discoveredAssets.begin(), discoveredAssets.end());
+    modRootPath = std::filesystem::path(folderPath).lexically_normal().string();
+    modAssetPaths = std::move(discoveredAssets);
+    LOG_INFO("Found " + std::to_string(modAssetPaths.size()) + " editable LUT textures in " + modRootPath);
+    return true;
+}
+
+void LutEditor::showModBrowserWindowUI()
+{
+    if (!ImGui::Begin("Mod Asset Browser", &showModBrowserWindow))
+    {
+        ImGui::End();
+        return;
+    }
+
+    ImGui::TextWrapped("Folder: %s", modRootPath.c_str());
+    if (ImGui::Button("Choose Another Folder"))
+    {
+        std::string folderPath = FileDialog::selectFolder("Select an extracted mod folder", modRootPath);
+        if (!folderPath.empty())
+        {
+            scanModAssets(folderPath);
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Refresh"))
+    {
+        scanModAssets(modRootPath);
+    }
+
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::InputTextWithHint("##ModAssetSearch", "Filter by file name or path", modAssetSearch.data(), modAssetSearch.size());
+    ImGui::Text("%zu supported textures", modAssetPaths.size());
+    ImGui::Separator();
+
+    const bool assetListVisible = ImGui::BeginChild("ModAssetList", ImVec2(0, 0), true);
+    if (assetListVisible)
+    {
+        const std::string filter = modAssetSearch.data();
+        if (modAssetPaths.empty())
+        {
+            ImGui::TextDisabled("No EXR or DDS files found in this folder.");
+        }
+
+        for (size_t index = 0; index < modAssetPaths.size(); ++index)
+        {
+            const std::string& assetPath = modAssetPaths[index];
+            const std::string relativePath =
+                std::filesystem::path(assetPath).lexically_relative(modRootPath).string();
+            if (!filter.empty() && relativePath.find(filter) == std::string::npos)
+            {
+                std::string lowercasePath = relativePath;
+                std::string lowercaseFilter = filter;
+                std::transform(lowercasePath.begin(), lowercasePath.end(), lowercasePath.begin(),
+                               [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                std::transform(lowercaseFilter.begin(), lowercaseFilter.end(), lowercaseFilter.begin(),
+                               [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                if (lowercasePath.find(lowercaseFilter) == std::string::npos)
+                {
+                    continue;
+                }
+            }
+
+            ImGui::PushID(static_cast<int>(index));
+            ImGui::TextWrapped("%s", relativePath.c_str());
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Open"))
+            {
+                handleDroppedFile(assetPath);
+            }
+            ImGui::Separator();
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndChild();
+
     ImGui::End();
 }
 
