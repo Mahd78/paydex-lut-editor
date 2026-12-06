@@ -17,25 +17,23 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup MSVC and CMake
+      - name: Setup MSVC
         uses: microsoft/setup-msbuild@v2
 
-      - name: Setup vcpkg
-        uses: lukka/run-vcpkg@v11
-        with:
-          vcpkgGitCommitId: "master"
-          vcpkgTriplet: "x64-windows-static"
-
       - name: Install C++ dependencies via vcpkg
+        shell: pwsh
         run: |
-          vcpkg install openexr sdl2 cpr nlohmann-json --triplet x64-windows-static
+          $vcpkgRoot = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $vcpkgRoot) { $vcpkgRoot = "C:\vcpkg" }
+          "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & "$vcpkgRoot\vcpkg.exe" install openexr sdl2 cpr nlohmann-json --triplet x64-windows-static
 
       - name: Configure with CMake
+        shell: pwsh
         run: |
           cmake -B build -S . `
-            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows-static `
-            -DVCPKG_OVERLAY_TRIPLETS="$env:VCPKG_ROOT/triplets"
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static
 
       - name: Build Release executable
         run: cmake --build build --config Release
