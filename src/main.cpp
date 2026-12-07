@@ -157,6 +157,7 @@ int main(int argc, char* argv[])
         SetupImGuiConfig();
 
         LutEditor editor;
+        editor.initializeGraphics();
         if (argc > 1)
         {
             editor.handleDroppedFile(argv[1]);

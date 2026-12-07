@@ -7,8 +7,6 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
-#undef min
-#undef max
 #else
 #include <pwd.h>
 #include <sys/types.h>

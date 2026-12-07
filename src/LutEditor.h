@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LutTypes.h"
+#include "StudioPanel.h"
 #include "UpdateChecker.h"
 #include <algorithm>
 #include <array>
@@ -40,6 +41,7 @@ public:
     LutEditor();
     ~LutEditor();
 
+    void initializeGraphics();
     void shutdownGraphics();
 
     bool loadEXR(const std::string& path);
@@ -280,6 +282,7 @@ private:
 
     std::vector<char> loadResource(int resourceId);
 
+    StudioPanel studioPanel;
     UpdateChecker updateChecker_;
     bool showUpdatePopup_;
     bool updateNotificationShown_;

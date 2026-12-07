@@ -162,8 +162,14 @@ LutEditor::~LutEditor()
     destroyPixelGridTexture();
 }
 
+void LutEditor::initializeGraphics()
+{
+    studioPanel.initializeGraphics();
+}
+
 void LutEditor::shutdownGraphics()
 {
+    studioPanel.shutdownGraphics();
     destroyPixelGridTexture();
 }
 
@@ -572,7 +578,7 @@ void LutEditor::draw()
     else
     {
         ImGui::Separator();
-        ImGui::Text("No file loaded. Use the Options window to open or create a texture.");
+        ImGui::Text("No file loaded. Use Options or LUT Studio Workspace to open or create an item.");
     }
     ImGui::End();
 
@@ -581,6 +587,52 @@ void LutEditor::draw()
     if (exrLoaded && showPixelGridWindow) showPixelGrid();
     showPresetsWindowUI();
     if (showScratchPixelWindow) showScratchPixelWindowUI();
+
+    studioPanel.draw(
+        lut, dimensions, exrLoaded,
+        [this](int row, const std::vector<LUTEntry>& newRow, const std::string& desc)
+        {
+            if (row < 0 || row >= dimensions.rows) return;
+            std::vector<std::pair<PixelPosition, std::pair<LUTEntry, LUTEntry>>> changes;
+            for (int col = 0; col < dimensions.cols && col < static_cast<int>(newRow.size()); ++col)
+            {
+                const LUTEntry oldVal = lut[row][col];
+                const LUTEntry newVal = newRow[col];
+                if (oldVal.r != newVal.r || oldVal.g != newVal.g ||
+                    oldVal.b != newVal.b || oldVal.a != newVal.a)
+                {
+                    changes.emplace_back(PixelPosition(row, col), std::make_pair(oldVal, newVal));
+                    lut[row][col] = newVal;
+                }
+            }
+            if (!changes.empty())
+                recordMultiPixelChange(changes, desc);
+            pixelGridTextureDirty = true;
+        },
+        [this](const CanvasDelta& delta, const std::string& desc)
+        {
+            std::vector<std::pair<PixelPosition, std::pair<LUTEntry, LUTEntry>>> changes;
+            changes.reserve(delta.size());
+            for (const auto& item : delta)
+            {
+                const int row = item.first.first;
+                const int col = item.first.second;
+                if (row >= 0 && row < dimensions.rows && col >= 0 && col < dimensions.cols)
+                {
+                    lut[row][col] = item.second.second;
+                    changes.emplace_back(PixelPosition(row, col), item.second);
+                }
+            }
+            if (!changes.empty())
+                recordMultiPixelChange(changes, desc);
+            pixelGridTextureDirty = true;
+        },
+        [this](const LUTGrid& pixels, const LUTDimensions& dims, const std::string& name)
+        {
+            LUTGrid copy = pixels;
+            const bool treatAsImage = static_cast<uint64_t>(dims.rows) * dims.cols > 4096;
+            setLoadedTexture(name, std::move(copy), dims, treatAsImage, false);
+        });
 
     if (showConfirmationModal)
         ImGui::OpenPopup("Confirm File Load");
@@ -779,6 +831,8 @@ void LutEditor::showOptionsWindow()
 
     ImGui::Separator();
     ImGui::Text("Window Visibility:");
+    if (ImGui::Button("Toggle LUT Studio Workspace"))
+        studioPanel.showStudioWindow = !studioPanel.showStudioWindow;
 
     auto saveToggles = [&]() {
         WindowState ws = WindowConfig::loadWindowState();
@@ -1847,6 +1901,7 @@ void LutEditor::showPixelGrid()
             {
                 snappedPixel = PixelPosition(mouseRow, mouseCol);
                 hasSnappedPixel = true;
+                studioPanel.selectedZone = std::clamp(mouseRow, 0, std::max(0, dimensions.rows - 1));
             }
         }
 
